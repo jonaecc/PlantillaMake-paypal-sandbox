@@ -1,0 +1,11 @@
+{
+  "name": "vidriera-de-apps",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@netlify/blobs": "^11.1.12"
+  },
+  "scripts": {
+    "test": "node --test venta.test.mjs"
+  }
+}
