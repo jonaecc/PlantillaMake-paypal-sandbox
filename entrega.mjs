@@ -7,9 +7,9 @@ export async function entregar(store,env,ref,venta,pago,titulo,link,crearTranspo
   return enviarCorreo(store,env,ref,venta,titulo,link,crearTransporte,false);
 }
 
-export function pruebaPropietario(store,env,ref,venta,titulo,link,crearTransporte=nodemailer.createTransport) {
+export function reenviar(store,env,ref,venta,titulo,link,id,crearTransporte=nodemailer.createTransport) {
   if (venta.modo!=="prueba" || env.get("VENTAS")!=="prueba") throw Error("Modo incorrecto");
-  return enviarCorreo(store,env,ref,venta,titulo,link,crearTransporte,true);
+  return enviarCorreo(store,env,ref+"/"+id,venta,titulo,link,crearTransporte,true);
 }
 
 async function enviarCorreo(store,env,ref,venta,titulo,link,crearTransporte,prueba) {
@@ -24,6 +24,7 @@ async function enviarCorreo(store,env,ref,venta,titulo,link,crearTransporte,prue
     connectionTimeout:7000,greetingTimeout:7000,socketTimeout:12000,
     disableFileAccess:true,disableUrlAccess:true
   });
+  const marca=env.get("MARCA")||"Mi App Fácil",soporte=env.get("SOPORTE");
   const texto = [
     prueba?"Hola, esta es la prueba de entrega de Mi App Fácil.":"Hola, "+venta.nombre+".","",
     prueba?"Plantilla de "+titulo:"Gracias por comprar la plantilla de "+titulo+" en Mi App Fácil.",
@@ -34,15 +35,16 @@ async function enviarCorreo(store,env,ref,venta,titulo,link,crearTransporte,prue
     "3. Si guardaste tu diseño, importalo desde Ajustes → Mi marca.","",
     "Guardá este correo para volver a descargar los archivos.","Mi App Fácil"
   ].join("\r\n");
+  const html=correoHTML({marca,soporte,titulo,link,venta,prueba});
   const reserva = await store.setJSON(clave,{estado:"en proceso",fecha:new Date().toISOString()},{onlyIfNew:true});
   if (!reserva.modified) return "revisar";
   let respuesta;
   try {
     respuesta=await transporte.sendMail({
-      from:{name:"Mi App Fácil",address:user},
+      from:{name:marca,address:user},
       to:{address:email,name:prueba?"Mi App Fácil":venta.nombre},
-      subject:(prueba?"[PRUEBA] ":"")+"Tu plantilla de "+titulo+" | Mi App Fácil",
-      text:texto
+      subject:(prueba?"[PRUEBA] ":"")+"Tu plantilla de "+titulo+" | "+marca,
+      html,replyTo:soporte||undefined,text:texto.replaceAll("Mi App Fácil",()=>marca)+(soporte?"\nAyuda: "+soporte:"")
     });
   } catch (error) {
     // Liberar solo si el servidor rechazó el envío o falló antes de transmitirlo.
@@ -56,4 +58,25 @@ async function enviarCorreo(store,env,ref,venta,titulo,link,crearTransporte,prue
   }
   await store.setJSON(clave,{estado:"enviado",fecha:new Date().toISOString(),id:respuesta.messageId});
   return "enviado";
+}
+
+const escapar=s=>String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
+export function correoHTML({marca,soporte,titulo,link,venta,prueba}){
+  const zip=venta.k[0].toUpperCase()+venta.k.slice(1)+".zip";
+  return `<!doctype html><html lang="es"><body style="margin:0;background:#f6f5ee;color:#16382f;font:16px/1.55 Arial,sans-serif">
+  <table role="presentation" width="100%" cellspacing="0"><tr><td align="center" style="padding:24px 8px">
+  <table role="presentation" width="100%" cellspacing="0" style="max-width:560px;background:white;border-radius:16px;overflow:hidden">
+  <tr><td style="background:#143f35;color:white;padding:26px;font-size:21px"><strong>✳ &nbsp;${escapar(marca)}</strong></td></tr>
+  <tr><td style="padding:26px">
+  ${prueba?"<b>Prueba de entrega · Sin cobro real</b>":"Hola, "+escapar(venta.nombre)+"."}
+  <h1 style="font-size:30px;line-height:1.12;letter-spacing:-1px">Tu plantilla de ${escapar(titulo)} está lista</h1>
+  <p>${prueba?"Importe simulado":"Pago aprobado"} · $${venta.monto.toLocaleString("es-AR")} ARS</p>
+  <p style="margin:28px 0"><a style="background:#16493c;color:white;text-decoration:none;font-weight:bold;padding:15px 20px;border-radius:10px;display:inline-block" href="${escapar(link)}">Abrir carpeta en Drive ↗</a></p>
+  <h2 style="font-size:19px">Primeros pasos</h2>
+  <p>1. Descargá <b>${escapar(zip)}</b> y <b>Empeza-aca.pdf</b>.</p>
+  <p>2. Abrí la guía y seguí las capturas para publicar tu web.</p>
+  <p>3. Si guardaste tu diseño, importalo en <b>Ajustes → Mi marca</b>.</p>
+  <p style="border-top:1px solid #dde5df;padding-top:16px;font-size:14px">Guardá este correo para volver a descargar los archivos.
+  ${soporte?'¿Necesitás ayuda? <a href="mailto:'+escapar(soporte)+'">'+escapar(soporte)+'</a>':"Si tenés dudas, respondé a este correo."}</p>
+  </td></tr></table></td></tr></table></body></html>`;
 }

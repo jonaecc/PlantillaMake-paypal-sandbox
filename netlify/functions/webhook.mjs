@@ -1,3 +1,4 @@
+import { configurar } from "../../tienda.mjs";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import { vender } from "../../vender.mjs";
@@ -22,5 +23,5 @@ export default async function webhook(req) {
   if (url.searchParams.get("type")!=="payment") return new Response(null,{status:204});
   if (!firmado(req,env.get("MP_WEBHOOK_SECRET"))) return new Response(null,{status:401});
   const store = getStore({name:"compras",consistency:"strong"});
-  return vender(req,store,env,fetch,true);
+  return vender(req,store,await configurar(store,env),fetch,true);
 }

@@ -30,6 +30,10 @@ article nav a:focus-visible{outline:3px solid #927840;outline-offset:3px}
 #checkout::backdrop{background:#14231ecc}#checkout h2{margin:6px 0}#checkout input{width:100%;margin:4px 0 14px}#checkout label{display:block}
 #checkout small{display:block;background:#fff1ce;padding:12px;margin:14px 0;border-radius:10px}
 #checkout .acciones{display:flex;gap:8px;flex-wrap:wrap}
+#compra{max-width:620px;margin:44px auto;background:white;padding:clamp(20px,5vw,44px);border-radius:22px;border:1px solid #dbe5dc}
+#compra h2{font:700 clamp(28px,5vw,39px)/1.12 system-ui;letter-spacing:-.05em}
+#sello{background:#cef1d9;color:#174834;width:58px;height:58px;font:bold 32px/58px system-ui;text-align:center;border-radius:50%;margin-bottom:20px}
+#resumen{font-weight:650;margin-top:14px}#pasos{margin-top:25px;padding:20px;background:#f4f7f3;border-radius:14px}#pasos ol{padding-left:20px;margin-bottom:0}#pasos li{margin-top:9px}#compra button{margin-top:8px}
 </style><main><header><b>Apps para tu negocio</b><a id="volver" href="?">Ver las seis apps</a></header>
 <div id="inicio"><div class="intro"><h1>Elegí tu app.<br><em>Probala con tu marca.</em></h1><p>Explorá la web como cliente o entrá al panel para administrar un negocio de ejemplo. Cada plantilla incluye una guía para publicarla en tus cuentas de GitHub y Netlify.</p></div><div id="lista"></div></div>
 <div id="detalle" class="detalle" hidden>
@@ -54,13 +58,14 @@ article nav a:focus-visible{outline:3px solid #927840;outline-offset:3px}
 <div class="pieDemo"><span id="pista"></span><button id="reiniciar">Reiniciar demo</button></div>
 <small>Usá datos ficticios. Los cambios duran hasta que salgas de esta página. No se envían mensajes ni se procesan cobros en la demo.</small>
 <div role="status" id="avisoDemo" hidden></div></div></div>
-<div id="compra" hidden><h2>Tu compra</h2><p id="resultado" role="status"></p><a hidden id="descarga" class="accion" rel="noreferrer">Abrir en Google Drive</a><button id="guardarDespues" hidden class="suave">Guardar mi diseño</button> <button id="revisar">Volver a comprobar el pago</button></div>
+<div id="compra" hidden><div id="sello" hidden>✓</div><h2 id="confirmacion">Tu compra</h2><div id="resumen"></div><p id="resultado" role="status"></p><a hidden id="descarga" class="accion" rel="noreferrer">Abrir en Google Drive</a><button id="guardarDespues" hidden class="suave">Guardar mi diseño</button> <button id="revisar">Volver a comprobar el pago</button>
+<section hidden id="pasos"><h3>Cómo empezar</h3><ol><li>Descargá el ZIP y <b>Empeza-aca.pdf</b> desde Drive.</li><li>Seguí la guía para publicar la aplicación.</li><li>Importá tu diseño en <b>Ajustes → Mi marca</b>.</li></ol></section><p><a hidden id="ayuda">Contactar a soporte</a></p></div>
 <dialog id="checkout" aria-labelledby="producto">
 <form id="destino">
 <b>Mi App Fácil</b><h2 id="producto"></h2><strong id="importe"></strong>
-<small>Prueba de Mercado Pago. Ingresá primero con el comprador de prueba en una ventana privada. Usá solo tarjetas de prueba. No hay cobros reales, correos ni descargas.</small>
+<small>Prueba de Mercado Pago. Ingresá primero con el comprador de prueba en una ventana privada. Usá solo tarjetas de prueba. Sin cobros ni descargas. El correo de ejemplo no se guarda ni recibe mensajes.</small>
 <label>Nombre<input id="comprador" required maxlength="80" autocomplete="off" placeholder="Ana"></label>
-<label>Correo de entrega<input id="correo" type="email" required maxlength="254" autocomplete="off" placeholder="ana@example.com"></label>
+<label>Correo de ejemplo (no se envía)<input id="correo" type="email" required maxlength="254" autocomplete="off" placeholder="ana@example.com"></label>
 <p role="status" id="aviso"></p>
 <div class="acciones"><button id="pagar">Probar Mercado Pago</button><button class="suave" type="button" id="cancelar">Cancelar</button></div>
 </form></dialog>
@@ -195,12 +200,20 @@ if(compra){
   intentos++;
   try{
    const r=await api('estado',{compra,pago:intentos===1?pago:''});
+   if(r.descarga||r.estado==='prueba'){
+    $('sello').hidden=false;
+    $('confirmacion').textContent=r.descarga?'¡Gracias por tu compra!':'Pago de prueba aprobado';
+    $('resumen').textContent='Plantilla de '+modelos[r.app].titulo+' · $'+Number(r.monto).toLocaleString('es-AR')+' ARS';
+    if(r.marca)document.querySelector('header b').textContent=r.marca;
+    if(r.soporte){$('ayuda').href='mailto:'+r.soporte;$('ayuda').hidden=false}
+   }
    if(r.descarga){
+    $('pasos').hidden=false;
     $('descarga').hidden=false;$('descarga').href=r.descarga;revisar.hidden=true;
     resultado.textContent='Pago aprobado. Ya podés descargar '+modelos[r.app].titulo+' y su guía. Guardá esta página para volver a la compra.';
    }else if(r.estado==='prueba'){
     revisar.hidden=true;
-    resultado.textContent='Pago de prueba aprobado. La entrega está desactivada.';
+    resultado.textContent='La simulación terminó sin cobros. No se envió ningún mensaje al correo de ejemplo. Podés guardar tu diseño para usarlo más adelante.';
    }else if(['rejected','cancelled','refunded','charged_back'].includes(r.estado)){
     resultado.textContent='No hay un pago aprobado vigente.';
    }else if(r.estado==='sin_validar'){

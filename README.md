@@ -82,3 +82,13 @@ Antes de compartir la web con tus clientes, revisá el contacto, los precios, la
 
 Para repetir las pruebas simuladas del servidor usá `node --test venta.test.mjs` con Node 22. Para la comprobación comercial todavía se requiere un entorno real de prueba de Mercado Pago y Netlify.
 
+
+## Panel privado en /admin/
+
+Creá ADMIN_TOKEN en Netlify para Functions con una clave exclusiva de al menos 16 caracteres, sin espacios al principio ni al final. Desplegá y abrí /admin/. La clave queda en memoria hasta recargar o salir. Sin ella la API del panel permanece cerrada.
+
+El panel muestra los intentos registrados, las aprobaciones históricas y los avisos de pago aprobados recibidos desde la incorporación del panel. Una aprobación por consulta no acredita por sí sola una notificación. Los importes son brutos históricos. No hay conciliación de devoluciones.
+
+En modo prueba los datos del formulario se descartan. Desde Entregas se puede enviar manualmente una muestra real al Gmail de la tienda. Revisá Enviados antes de repetir una entrega dudosa. La confirmación de Gmail indica aceptación del mensaje, no recepción. En producción la dirección procede del formulario y se guarda al iniciar la compra. Esta versión continúa bloqueando producción.
+
+Productos guarda cambios en Netlify Blobs con prioridad sobre las variables de ese producto. Pausar conserva la demo. El precio nuevo se aplica a compras nuevas y la carpeta nueva se usa también para futuras consultas de compras anteriores. Ajustes personaliza el correo y la confirmación. La configuración se comparte entre las funciones de venta y los avisos de Mercado Pago.

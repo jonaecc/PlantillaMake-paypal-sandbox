@@ -1,0 +1,12 @@
+export const leer=(store,key)=>store.get(key,{type:"json"});
+export async function configurar(store,env){
+  const ajustes=await leer(store,"ajustes") || {};
+  const valores={MARCA:ajustes.marca||"Mi App Fácil",SOPORTE:ajustes.soporte||""};
+  for(const [id,p] of Object.entries(ajustes.items||{})){
+    const k=id.toUpperCase();
+    valores["PRECIO_"+k]=String(p.precio);
+    valores["DRIVE_"+k]=p.link;
+    valores["PAUSA_"+k]=p.activo?"no":"si";
+  }
+  return {get:k=>valores[k]??env.get(k)};
+}

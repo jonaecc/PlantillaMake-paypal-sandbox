@@ -21,7 +21,7 @@ export async function vender(req, store, env, enviar = fetch, notificacion = fal
   const habilitado = token && /^https:\/\/[^/]+$/.test(sitio) && ["prueba","produccion"].includes(modo);
   const recurso = k => env.get("DRIVE_" + k.toUpperCase()) || "";
   const precio = k => Number(env.get("PRECIO_" + k.toUpperCase()));
-  const activo = k => !!habilitado && Number.isSafeInteger(precio(k)) && precio(k) > 0 && /^https:\/\/drive\.google\.com\//.test(recurso(k));
+  const activo = k => !!habilitado && env.get("PAUSA_"+k.toUpperCase())!=="si" && Number.isSafeInteger(precio(k)) && precio(k) > 0 && /^https:\/\/drive\.google\.com\//.test(recurso(k));
   async function mp(path, datos) {
     const r = await enviar("https://api.mercadopago.com" + path, {
       method: datos ? "POST" : "GET",
@@ -85,6 +85,7 @@ export async function vender(req, store, env, enviar = fetch, notificacion = fal
       if (!/^[0-9a-f-]{36}$/.test(ref)) return json({});
       const venta = await store.get(ref,{type:"json"});
       if (!venta || venta.modo!==modo || !coincide(pago,venta,ref,await vendedorPrueba(venta)) || !aprobado(pago)) return json({});
+      await store.setJSON("webhook/"+ref,{fecha:new Date().toISOString(),pago:String(pago.id)},{onlyIfNew:true});
       await entregar(store,env,ref,venta,pago,productos[venta.k],recurso(venta.k),crearTransporte);
       return json({ok:true});
     }
@@ -107,9 +108,10 @@ export async function vender(req, store, env, enviar = fetch, notificacion = fal
       // La descarga web funciona aunque Gmail esté temporalmente fuera de servicio.
       try { await entregar(store,env,ref,venta,ok,productos[k],recurso(k),crearTransporte); }
       catch { console.warn("Entrega pendiente de revisión"); }
-      if (modo === "prueba") return json({ app:k, estado:"prueba" });
+      const resumen={app:k,monto,marca:env.get("MARCA")||"Mi App Fácil",soporte:env.get("SOPORTE")||""};
+      if (modo === "prueba") return json({ ...resumen, estado:"prueba" });
       if (!/^https:\/\/drive\.google\.com\//.test(recurso(k))) return json({ error:"Pago aprobado. Contactá al vendedor para recibir el archivo." },503);
-      return json({ app:k, estado:"approved", descarga:recurso(k) });
+      return json({ ...resumen, estado:"approved", descarga:recurso(k) });
     }
     return json({error:"Operación no disponible."},404);
   } catch { return json({error:"No pudimos consultar la operación. Volvé a intentar en unos instantes."},502); }

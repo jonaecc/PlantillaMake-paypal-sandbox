@@ -7,7 +7,7 @@ for (const app of Object.keys(productos)) test("Compra y entrega de " + app, asy
   const env = {get:k=>variables[k]};
   const data = new Map();
   const store = { get:k=>data.get(k), setJSON:(k,v,o)=>{if(o?.onlyIfNew && data.has(k))return {modified:false}; data.set(k,v);return {modified:true}} };
-  let preferencia, pago, tags=["test_user"], collector_id=123;
+  let destinatario, preferencia, pago, tags=["test_user"], collector_id=123;
   async function mp(url, opciones) {
     if (url.endsWith("/users/me")) return Response.json({id:123,tags});
     if (url.endsWith("/preferences")) {
@@ -17,7 +17,7 @@ for (const app of Object.keys(productos)) test("Compra y entrega de " + app, asy
     return Response.json(url.includes("/search?") ? {results:[pago]} : pago);
   }
   async function api(q, method="GET") {
-    const r = await vender(new Request(variables.SITE_URL+"/api/venta?accion="+q,{method,body:method==="POST"?JSON.stringify({nombre:"Ana",email:"ana@example.org"}):undefined}),store,env,mp,false,()=>({sendMail:async()=>({messageId:"ejemplo"})}));
+    const r = await vender(new Request(variables.SITE_URL+"/api/venta?accion="+q,{method,body:method==="POST"?JSON.stringify({nombre:"Ana",email:"ana@example.org"}):undefined}),store,env,mp,false,()=>({sendMail:async m=>{destinatario=m.to.address;return {messageId:"ejemplo"}}}));
     return r.json();
   }
   const catalogo = await api("catalogo");
@@ -36,8 +36,10 @@ for (const app of Object.keys(productos)) test("Compra y entrega de " + app, asy
   assert.equal((await api("estado&compra="+ref)).descarga,variables["DRIVE_"+app.toUpperCase()]);
   assert.equal((await api("estado&compra="+ref+"&pago=123")).descarga,variables["DRIVE_"+app.toUpperCase()]);
   assert.equal(data.get("correo/"+ref).estado,"enviado");
+  assert.equal(destinatario,"ana@example.org");
   variables.VENTAS="prueba";
   const prueba=await api("comprar&app="+app,"POST");
+  assert.equal(data.get(prueba.ref).email,undefined);
   assert.equal(prueba.link,"https://www.mercadopago.com.ar/checkout");
   tags=[];
   assert.equal((await api("comprar&app="+app,"POST")).link,undefined);
@@ -177,15 +179,15 @@ test("Un rechazo permite reintentar y una respuesta incierta evita duplicados",a
   assert.equal(intentos,2);
 });
 
-import { pruebaPropietario } from "./entrega.mjs";
+import { reenviar } from "./entrega.mjs";
 test("La prueba autorizada solo llega al remitente una vez",async()=>{
   const datos=new Map(),mensajes=[];
   const store={get:k=>datos.get(k),setJSON(k,v,o){
     if(o?.onlyIfNew && datos.has(k))return {modified:false};
     datos.set(k,v);return {modified:true};
   }};
-  const envio=()=>pruebaPropietario(store,{get:k=>k==="VENTAS"?"prueba":gmail.get(k)},"operacion",
-    {modo:"prueba",k:"turnos",monto:38000,email:"otro@example.com"},"Turnos","https://drive.google.com/ejemplo",
+  const envio=()=>reenviar(store,{get:k=>k==="VENTAS"?"prueba":gmail.get(k)},"operacion",
+    {modo:"prueba",k:"turnos",monto:38000,email:"otro@example.com"},"Turnos","https://drive.google.com/ejemplo","envio1",
     ()=>({sendMail:async m=>{mensajes.push(m);return {messageId:"correo"}}}));
   await Promise.all([envio(),envio()]);
   assert.equal(await envio(),"enviado");
@@ -194,4 +196,48 @@ test("La prueba autorizada solo llega al remitente una vez",async()=>{
   assert.match(mensajes[0].subject,/PRUEBA/);
   assert.match(mensajes[0].text,/Turnos.zip/);
   assert.ok(!mensajes[0].text.includes("Recibimos tu pago"));
+});
+
+import {administrar} from "./panel.mjs";
+import {configurar} from "./tienda.mjs";
+import panel from "./netlify/functions/panel.mjs";
+test("Panel cerrado por defecto",async()=>{
+  const req=new Request("https://tienda.example/api/panel",{method:"POST"});
+  assert.equal((await panel(req)).status,503);
+  globalThis.Netlify={env:{get:()=>"clave-simulada-de-prueba"}};
+  try{assert.equal((await panel(req)).status,401)}finally{delete globalThis.Netlify}
+});
+test("Productos, ajustes, historial y aviso independiente de la consulta",async()=>{
+ const ref="abc12345-aaaa-bbbb-cccc-123456789012";
+ const vars={SITE_URL:"https://example.org",VENTAS:"prueba",MP_ACCESS_TOKEN:"ejemplo",DRIVE_ROPA:"https://drive.google.com/ejemplo",PRECIO_ROPA:"38000",GMAIL_USER:"tienda@example.org",GMAIL_APP_PASSWORD:"ejemplo"};
+ const env={get:k=>vars[k]};
+ const data=new Map([[ref,{modo:"prueba",k:"ropa",vendedor:"123",monto:38000,fecha:new Date().toISOString()}]]);
+ const store={get:k=>data.get(k),getWithMetadata:k=>data.has(k)?{data:data.get(k)}:null,
+   list:()=>({blobs:[...data.keys()].map(key=>({key}))}),setJSON(k,v,o){
+    if(o?.onlyIfNew&&data.has(k))return {modified:false};
+    data.set(k,v);return {modified:true};
+ }};
+ const admin=d=>administrar(store,env,d);
+ assert.ok((await admin({accion:"producto",id:"ropa",precio:10,link:"https://example.org"})).error);
+ const link="https://drive.google.com/drive/folders/demo";
+ await admin({accion:"producto",id:"ropa",precio:45000,link,activo:false});
+ const resumen=await admin({accion:"marca",marca:"Mi marca",soporte:"ayuda@example.org"});
+ assert.equal(resumen.items.find(i=>i.id==="ropa").precio,45000);
+ assert.equal(resumen.marca,"Mi marca");
+ const nuevo=await configurar(store,env);
+ const cat=await vender(new Request("https://example.org/?accion=catalogo"),store,nuevo);
+ assert.equal((await cat.json()).ropa,null);
+ const p={id:123,collector_id:123,external_reference:ref,currency_id:"ARS",transaction_amount:38000,status:"approved"};
+ const mp=async url=>Response.json(url.includes("search?")?{results:[p]}:p);
+ await vender(new Request(destino,{method:"POST"}),store,nuevo,mp,true);
+ const [registro]=(await admin({})).ventas;
+ assert.ok(registro.webhook && registro.aprobada);
+ assert.equal(registro.monto,38000);
+ const correos=[];
+ const reintentar=()=>administrar(store,env,{accion:"reenviar",ref},mp,()=>({sendMail:async m=>{correos.push(m);return {messageId:"1"}}}));
+ assert.equal((await reintentar()).ventas[0].correo,"enviado");
+ assert.ok((await reintentar()).error);
+ assert.equal(correos.length,1);
+ assert.equal(correos[0].to.address,vars.GMAIL_USER);
+ assert.ok(correos[0].html.includes(link));
 });

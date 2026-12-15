@@ -1,0 +1,85 @@
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
+const dinero=n=>"$"+Number(n).toLocaleString("es-AR");
+const fecha=v=>new Date(v).toLocaleString("es-AR",{timeZone:"America/Argentina/Buenos_Aires",dateStyle:"short",timeStyle:"short"});
+const secciones=["Inicio","Ventas","Entregas","Productos","Ajustes"];
+const iconos=["M3 10L12 3L21 10V21H15V14H9V21H3Z","M5 3H19V21L15 18L12 21L9 18L5 21ZM9 8H15M9 12H14","M3 5H21V19H3ZM3 6L12 13L21 6","M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z","M3 7H7M11 7H21M3 17H13M17 17H21M7 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M13 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"];
+let datos,clave="",tab=0,reloj,ocupado=false;
+const aviso=m=>{clearTimeout(reloj);$("msg").textContent=m;reloj=setTimeout(()=>$("msg").textContent="",6500)};
+function salir(){clave="";datos=null;$("vista").replaceChildren();$("app").hidden=true;$("login").hidden=false;$("clave").focus()}
+async function pedir(body={}){
+ if(ocupado)return;
+ ocupado=true;
+ document.querySelectorAll("button").forEach(b=>b.disabled=true);
+ try{
+  const r=await fetch("/api/panel",{method:"POST",cache:"no-store",headers:{Authorization:"Bearer "+clave,"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const d=await r.json();
+  if(r.status===401)salir();
+  if(d.error||!r.ok)return aviso(d.error||"Revisá la conexión.");
+  datos=d;$("login").hidden=true;$("app").hidden=false;
+  $("hora").textContent="Actualizado "+fecha(new Date());
+  pintar();aviso(body.accion==="reenviar"?"Gmail aceptó el correo de prueba.":body.accion?"Cambios guardados.":"");
+ }catch{aviso("No se pudo actualizar el panel. Revisá la conexión.")}
+ finally{ocupado=false;document.querySelectorAll("button").forEach(b=>b.disabled=false)}
+}
+$("login").onsubmit=e=>{e.preventDefault();clave=$("clave").value;$("clave").value="";pedir()};
+$("salir").onclick=()=>location.reload();
+$("actualizar").onclick=()=>pedir();
+const titulo=k=>datos.items.find(p=>p.id===k).titulo;
+const chip=(s,c="")=>`<span class="pill ${c}">${esc(s)}</span>`;
+function filas(lista){
+ return lista.map(v=>`<div class="row"><div><b>${titulo(v.k)}</b><small>${fecha(v.fecha)}</small>
+ ${tab?`<small>${esc(v.nombre||"")} ${esc(v.email||"Prueba sin destinatario")}</small><small>${v.pago?"Pago "+esc(v.pago):"Ref. "+v.ref.slice(0,8)}</small>`:""}</div>
+ <div><b>${dinero(v.monto)}</b><small>${v.modo==="prueba"?"Simulación":"Venta"}</small></div>
+ <div>${chip(v.aprobada?"Aprobado":"Sin confirmar",v.aprobada?"yes":"muted")}<small>${v.webhook?"Aviso recibido · "+fecha(v.webhook):"Aviso sin registro"}</small></div>
+ <div>${chip(v.correo==="enviado"?"Enviado":v.correo||"Sin envío",v.correo==="enviado"?"yes":v.correo?"":"muted")}
+ ${v.envio?`<small>${fecha(v.envio)}</small>`:""}
+ ${tab===2&&v.modo==="prueba"&&datos.modo==="prueba"?`<button data-ref="${v.ref}">${v.correo?"Reenviar":"Enviar"} a mi Gmail</button>`:""}</div></div>`).join("")||"<p>No hay operaciones para mostrar.</p>";
+}
+function pintar(){
+ const {marca,modo,items,ventas,soporte}=datos;
+ $("marca").textContent=marca;
+ $("modo").textContent=modo==="prueba"?"Prueba · Sin cobros reales":"Ventas pausadas";
+ $("titulo").textContent=tab?secciones[tab]:"Resumen de ventas";
+ $("nav").innerHTML=secciones.map((n,i)=>`<button data-tab="${i}" aria-current="${tab===i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${iconos[i]}"/></svg>${n}</button>`).join("");
+ const aprobadas=ventas.filter(v=>v.aprobada),pruebas=aprobadas.filter(v=>v.modo==="prueba");
+ const reales=aprobadas.filter(v=>v.modo==="produccion");
+ const revisar=aprobadas.filter(v=>v.correo&&v.correo!=="enviado"||!v.correo&&v.modo==="produccion");
+ const ranking=items.map(p=>({...p,n:aprobadas.filter(v=>v.k===p.id&&v.modo===modo).length})).sort((a,b)=>b.n-a.n);
+ const vista=$("vista");
+ if(tab===0)vista.innerHTML=`
+ ${revisar.length?`<div class="notice line">${revisar.length} entregas para revisar <button data-tab="2">Ver entregas</button></div>`:""}
+ <div class="grid"><div class="box hero"><div><p>Ingresos brutos reales · ARS</p><strong>${dinero(reales.reduce((a,v)=>a+v.monto,0))}</strong><small>${reales.length} ventas aprobadas</small></div>
+ <div class="line"><div><b>${pruebas.length}</b><small>Pruebas aprobadas</small></div><div><b>${aprobadas.filter(v=>v.correo==="enviado").length}</b><small>Compras con envío</small></div></div></div>
+ <div class="box"><h2>${modo==="prueba"?"Pruebas por plantilla":"Ventas por plantilla"}</h2>${ranking.map(p=>`<div class="rank"><span>${p.titulo}</span><div><i style="width:${100*p.n/(ranking[0].n||1)}%"></i></div><b>${p.n}</b></div>`).join("")}</div></div>
+ <section class="box"><div class="line"><h2>Últimas operaciones</h2><button class="soft" data-tab="1">Ver todas →</button></div><div>${filas(ventas.slice(0,5))}</div></section>`;
+ if(tab===1||tab===2){
+  const lista=tab===1?ventas:aprobadas;
+  vista.innerHTML=`<div class="box"><div class="tools"><input id="buscar" type="search" aria-label="Buscar" placeholder="Plantilla, correo o número de pago"><select id="filtro" aria-label="Estado"><option value="">Todos los estados</option>${tab===1?'<option value="si">Aprobados</option><option value="no">Sin confirmar</option>':'<option value="si">Enviados</option><option value="no">Sin envío o a revisar</option>'}</select></div>
+  <p>${tab===2?"Las pruebas se envían solo al Gmail de la tienda. Enviado significa que Gmail aceptó el mensaje.":"Sin confirmar incluye compras que se iniciaron y no se completaron."} El aviso indica si Mercado Pago notificó la aprobación directamente desde que empezó el registro.</p>
+  <div id="lista"></div></div>`;
+  const filtrar=()=>$("lista").innerHTML=filas(lista.filter(v=>{
+    const ok=tab===1?!!v.aprobada:v.correo==="enviado";
+    return (!$("filtro").value||ok===($("filtro").value==="si"))&&[titulo(v.k),v.nombre,v.email,v.ref,v.pago].join(" ").toLowerCase().includes($("buscar").value.trim().toLowerCase());
+  }));
+  $("buscar").oninput=$("filtro").onchange=filtrar;filtrar();
+ }
+ if(tab===3)vista.innerHTML=`<div class="notice">Pausar una plantilla conserva la demo. Si cambiás la carpeta, las compras anteriores también usarán el nuevo enlace.</div><div class="grid">${items.map(p=>`
+ <form class="box" data-id="${p.id}"><div class="line"><h2>${p.titulo}</h2><a target="_blank" rel="noopener" href="/?app=${p.id}">Ver demo ↗</a></div><br>
+ <label>Precio en pesos<input type="number" name="precio" value="${p.precio}" min="1" required></label>
+ <label>Carpeta de Google Drive<input name="link" value="${esc(p.link)}" type="url" required></label>
+ <div class="line"><label><input type="checkbox" name="activo" ${p.activo?"checked":""}>Disponible</label><button>Guardar</button></div></form>`).join("")}</div>`;
+ if(tab===4)vista.innerHTML=`<form class="box" style="max-width:580px"><h2>Identidad y soporte</h2><p>Estos datos aparecen en la confirmación de compra y el correo de entrega.</p>
+ <label>Nombre de la marca<input name="marca" value="${esc(marca)}" maxlength="50" required></label>
+ <label>Correo de soporte<input type="email" name="soporte" value="${esc(soporte)}" placeholder="Opcional"></label><p>Si lo dejás vacío, las respuestas llegan al Gmail de la tienda.</p><button>Guardar cambios</button></form>`;
+}
+$("app").onclick=e=>{
+ const b=e.target.closest("button");if(!b||ocupado)return;
+ if(b.dataset.tab){tab=Number(b.dataset.tab);pintar();window.scrollTo(0,0)}
+ if(b.dataset.ref&&confirm("¿Enviar un correo real con el enlace de Drive al Gmail de la tienda?"))pedir({accion:"reenviar",ref:b.dataset.ref});
+};
+$("vista").onsubmit=e=>{
+ e.preventDefault();
+ const id=e.target.dataset.id,d=Object.fromEntries(new FormData(e.target));
+ pedir(id?{accion:"producto",id,precio:Number(d.precio),link:d.link.trim(),activo:!!d.activo}:{accion:"marca",...d});
+};
