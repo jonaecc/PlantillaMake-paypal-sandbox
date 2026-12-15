@@ -1,0 +1,26 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { getStore } from "@netlify/blobs";
+import { vender } from "../../vender.mjs";
+
+export const config = {path:"/api/mp/webhook"};
+
+export function firmado(req, clave) {
+  const id = new URL(req.url).searchParams.get("data.id");
+  const solicitud = req.headers.get("x-request-id");
+  const partes = (req.headers.get("x-signature") || "").split(",").map(x=>x.trim().split("="));
+  const {ts,v1} = Object.fromEntries(partes);
+  if (!clave || !solicitud || !/^\d{1,24}$/.test(id) || !/^\d+$/.test(ts) || !/^[a-f0-9]{64}$/i.test(v1)) return false;
+  const firma = createHmac("sha256",clave).update("id:"+id+";request-id:"+solicitud+";ts:"+ts+";").digest();
+  return timingSafeEqual(firma,Buffer.from(v1,"hex"));
+}
+
+export default async function webhook(req) {
+  if (req.method!=="POST") return new Response(null,{status:405});
+  const env = globalThis.Netlify?.env;
+  if (env?.get("VENTAS")!=="prueba" || !env.get("MP_WEBHOOK_SECRET")) return new Response(null,{status:503});
+  const url = new URL(req.url);
+  if (url.searchParams.get("type")!=="payment") return new Response(null,{status:204});
+  if (!firmado(req,env.get("MP_WEBHOOK_SECRET"))) return new Response(null,{status:401});
+  const store = getStore({name:"compras",consistency:"strong"});
+  return vender(req,store,env,fetch,true);
+}

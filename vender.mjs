@@ -1,8 +1,13 @@
 // Un enlace público por producto. Cada intento tiene su propia referencia y precio.
+import { entregar } from "./entrega.mjs";
 import { randomUUID } from "node:crypto";
 export const productos = { turnos: "Turnos", pedidos: "Pedidos", clases: "Clases", ropa: "Ropa", alquileres: "Alquileres", ordenes: "Órdenes" };
 const json = (datos, status = 200) => Response.json(datos, { status, headers: { "cache-control": "no-store" } });
-export async function vender(req, store, env, enviar = fetch) {
+function aprobado(p,venta,ref) {
+  return p.external_reference===ref && p.currency_id==="ARS" && p.live_mode===(venta.modo==="produccion")
+    && Number(p.transaction_amount)===venta.monto && p.status==="approved" && Number(p.transaction_amount_refunded||0)===0;
+}
+export async function vender(req, store, env, enviar = fetch, notificacion = false, crearTransporte) {
   const url = new URL(req.url);
   const accion = url.searchParams.get("accion");
   const sitio = (env.get("SITE_URL") || "").replace(/\/+$/, "");
@@ -29,6 +34,14 @@ export async function vender(req, store, env, enviar = fetch) {
     if (accion === "comprar" && req.method === "POST") {
       const k = url.searchParams.get("app");
       if (!Object.hasOwn(productos, k) || !activo(k)) return json({ error: "Esta app aún no está en venta." }, 400);
+      let cliente;
+      try { cliente = await req.json(); } catch {}
+      const nombre = typeof cliente?.nombre === "string" ? cliente.nombre.trim() : "";
+      const email = typeof cliente?.email === "string" ? cliente.email.trim() : "";
+      if (!nombre || nombre.length>80 || /[\r\n]/.test(nombre) || email.length>254 ||
+          !/^[a-zA-Z0-9._%+'-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$/.test(email)) {
+        return json({error:"Revisá el nombre y el correo de entrega."},400);
+      }
       const ref = randomUUID(), volver = sitio + "/?compra=" + ref;
       const monto = precio(k);
       const pref = await mp("/checkout/preferences", {
@@ -39,9 +52,20 @@ export async function vender(req, store, env, enviar = fetch) {
         payment_methods:{ excluded_payment_types:[{id:"ticket"},{id:"atm"}] }
       });
       const link = modo === "prueba" ? pref.sandbox_init_point : pref.init_point;
-      if (!link || !pref.id) throw Error("Preferencia incompleta");
-      await store.setJSON(ref, { k, monto, modo, preferencia:pref.id, fecha:new Date().toISOString() });
+      if (!link || !pref.id || (modo==="prueba" && !/^https:\/\/sandbox\.mercadopago\.com\.ar\//.test(link))) throw Error("Preferencia incompleta");
+      await store.setJSON(ref, { k, monto, modo, ...(modo==="produccion" ? {nombre,email} : {}), preferencia:pref.id, fecha:new Date().toISOString() });
       return json({ ref, link });
+    }
+    if (notificacion && req.method === "POST") {
+      const id = url.searchParams.get("data.id");
+      if (!/^\d+$/.test(id)) return json({},400);
+      const pago = await mp("/v1/payments/"+id);
+      const ref = pago.external_reference;
+      if (!/^[0-9a-f-]{36}$/.test(ref)) return json({});
+      const venta = await store.get(ref,{type:"json"});
+      if (!venta || venta.modo!==modo || !aprobado(pago,venta,ref)) return json({});
+      await entregar(store,env,ref,venta,pago,productos[venta.k],recurso(venta.k),crearTransporte);
+      return json({ok:true});
     }
     if (accion === "estado" && req.method === "GET") {
       const ref = url.searchParams.get("compra");
@@ -54,8 +78,11 @@ export async function vender(req, store, env, enviar = fetch) {
         (await mp("/v1/payments/search?sort=date_created&criteria=desc&external_reference=" + ref)).results;
       const propios = pagos.filter(p => p.external_reference === ref && p.currency_id === "ARS" &&
         p.live_mode === (modo === "produccion") && Number(p.transaction_amount) === monto);
-      const ok = propios.find(p => p.status === "approved" && Number(p.transaction_amount_refunded || 0) === 0);
-      if (!ok) return json({ app:k, estado:propios[0]?.status || "pending" });
+      const ok = propios.find(p => aprobado(p,venta,ref));
+      if (!ok) return json({ app:k, estado:propios[0]?.transaction_amount_refunded>0 ? "refunded" : propios[0]?.status || "pending" });
+      // La descarga web funciona aunque Gmail esté temporalmente fuera de servicio.
+      try { await entregar(store,env,ref,venta,ok,productos[k],recurso(k),crearTransporte); }
+      catch { console.warn("Entrega pendiente de revisión"); }
       if (modo === "prueba") return json({ app:k, estado:"prueba" });
       if (!/^https:\/\/drive\.google\.com\//.test(recurso(k))) return json({ error:"Pago aprobado. Contactá al vendedor para recibir el archivo." },503);
       return json({ app:k, estado:"approved", descarga:recurso(k) });

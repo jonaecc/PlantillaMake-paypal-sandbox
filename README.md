@@ -6,7 +6,7 @@ Para verificar el proyecto localmente ejecutá `npm ci` y luego `npm test`. Los 
 
 ## Cuando decidas vender
 
-Antes de probar cobros, cambiá `habilitarVentas` a `true` en `netlify/functions/venta.mjs`. Mientras esté en `false`, la función ignora incluso las variables de venta que pueda heredar de Netlify. Empezá con el modo de prueba.
+Las dos funciones publicables aceptan exclusivamente VENTAS=prueba. Usá MP_ACCESS_TOKEN del entorno de prueba y datos ficticios. Sin VENTAS, la vidriera ignora la configuración de venta. El formulario de simulación no persiste datos personales.
 
 Esta carpeta es la tienda del vendedor. El producto que recibe cada comprador es el ZIP de su rubro y la guía correspondiente. Mantené ambos fuera del sitio público. Los editores HTML antiguos con el botón de descargar contienen el código completo y son para uso privado.
 
@@ -57,12 +57,14 @@ Anteponé tu dominio a cada ruta. Volvé a desplegar después de cambiar variabl
 ## 4. Probar y activar
 
 1. Abrí una ficha, cargá una marca y guardá el archivo de diseño.
-2. Usá Comprar app. La función crea una preferencia de Checkout Pro con un identificador único y registra en Netlify Blobs la plantilla y el precio de ese intento.
+2. Usá Probar compra. La función crea una preferencia de Checkout Pro con un identificador único y registra en Netlify Blobs la plantilla y el precio de ese intento.
 3. Al volver, la web consulta a Mercado Pago. Comprueba referencia, importe, moneda, entorno, estado aprobado y que no haya reintegro. El modo prueba muestra el resultado sin entregar archivos. Ensayá también pagos rechazados y pendientes. Si el cliente cierra la ventana, puede consultar la última compra desde el pie de página en ese navegador.
-4. Verificá manualmente los seis enlaces de Drive. Para vender, usá la credencial de producción y el valor produccion en VENTAS. Desplegá otra vez. Probá una compra controlada antes de anunciar el lanzamiento.
+4. Verificá manualmente las seis carpetas. La producción requiere una versión posterior que habilite ambas funciones, actualice el formulario y valide primero la configuración completa de Gmail y Mercado Pago.
 5. Para actualizar una plantilla, cambiá el contenido de su carpeta conservando el enlace. Si cambiás la variable de Drive, las consultas de compras anteriores pasarán a apuntar al nuevo destino.
 
-La confirmación funciona al volver o consultar la compra. No hay envío automático de correo ni notificaciones en segundo plano. Si el comprador pierde la referencia y cambia de dispositivo, deberá contactarte con su comprobante. Conservá un canal de soporte y sumá tus datos comerciales y condiciones antes del lanzamiento. El enlace de consulta de compra es personal y permite recuperar el acceso.
+Después de publicar, configurá Notificaciones → Webhooks → Pagos en modo de prueba con https://miappfacil.netlify.app/api/mp/webhook y guardá la clave de firma en MP_WEBHOOK_SECRET en Netlify. Volvé a desplegar. Probá una operación de Checkout Pro con datos de prueba y verificá en compras la entrada aprobada/<referencia>. Una simulación genérica sin referencia de compra no genera una aprobación. El retorno verifica el pago aunque todavía no esté configurado el webhook.
+
+El módulo de correo se prueba con servicios simulados. Usa Gmail SMTP con TLS en el puerto 465. Configurá GMAIL_USER con el correo completo y GMAIL_APP_PASSWORD con la contraseña de aplicación en las variables privadas de Netlify para Functions. Se admiten espacios entre grupos. No uses la contraseña habitual de Google. El modo de prueba nunca envía. Ante una respuesta incierta de Gmail, revisar la carpeta Enviados y el registro correo/<referencia> antes de gestionar manualmente la entrega. No hay reintento programado.
 
 ## 5. Texto para sumar a la guía del comprador
 
