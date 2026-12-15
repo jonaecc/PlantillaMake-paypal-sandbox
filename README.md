@@ -4,7 +4,6 @@
 
 Para verificar el proyecto localmente ejecutá `npm ci` y luego `npm test`. Los pagos de las pruebas son simulados.
 
-
 ## Cuando decidas vender
 
 Las dos funciones publicables aceptan exclusivamente VENTAS=prueba. Usá MP_ACCESS_TOKEN del entorno de prueba y datos ficticios. Sin VENTAS, la vidriera ignora la configuración de venta. El formulario de simulación no persiste datos personales.
