@@ -176,3 +176,22 @@ test("Un rechazo permite reintentar y una respuesta incierta evita duplicados",a
   await probar("ETIMEDOUT");
   assert.equal(intentos,2);
 });
+
+import { pruebaPropietario } from "./entrega.mjs";
+test("La prueba autorizada solo llega al remitente una vez",async()=>{
+  const datos=new Map(),mensajes=[];
+  const store={get:k=>datos.get(k),setJSON(k,v,o){
+    if(o?.onlyIfNew && datos.has(k))return {modified:false};
+    datos.set(k,v);return {modified:true};
+  }};
+  const envio=()=>pruebaPropietario(store,{get:k=>k==="VENTAS"?"prueba":gmail.get(k)},"operacion",
+    {modo:"prueba",k:"turnos",monto:38000,email:"otro@example.com"},"Turnos","https://drive.google.com/ejemplo",
+    ()=>({sendMail:async m=>{mensajes.push(m);return {messageId:"correo"}}}));
+  await Promise.all([envio(),envio()]);
+  assert.equal(await envio(),"enviado");
+  assert.equal(mensajes.length,1);
+  assert.equal(mensajes[0].to.address,gmail.get("GMAIL_USER"));
+  assert.match(mensajes[0].subject,/PRUEBA/);
+  assert.match(mensajes[0].text,/Turnos.zip/);
+  assert.ok(!mensajes[0].text.includes("Recibimos tu pago"));
+});
