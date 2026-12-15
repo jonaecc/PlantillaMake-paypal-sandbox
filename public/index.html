@@ -180,16 +180,36 @@ if(compra){
   }
  }catch{}
  $('inicio').hidden=true;$('compra').hidden=false;
- async function estado(){
-  $('revisar').disabled=true;$('resultado').textContent='Consultando el pago…';
-  try{
-   const r=await api('estado',{compra,pago:q.get('payment_id')||''});
-   if(r.descarga){$('descarga').hidden=false;$('descarga').href=r.descarga;$('revisar').hidden=true;$('resultado').textContent='Pago aprobado. Ya podés descargar '+modelos[r.app].titulo+' y su guía. Guardá esta página para volver a la compra.'}
-   else $('resultado').textContent=r.estado==='prueba'?'Pago de prueba aprobado. La entrega está desactivada.':['rejected','cancelled','refunded','charged_back'].includes(r.estado)?'No hay un pago aprobado vigente.':'Todavía no confirmamos el pago. Guardá esta página y volvé a consultar en unos minutos antes de pagar otra vez.';
-  }catch(e){$('resultado').textContent=e.message}
-  finally{$('revisar').disabled=false}
+ let espera,intentos=0;
+ const revisar=$('revisar'), resultado=$('resultado');
+ const pago=[q.get('payment_id'),q.get('collection_id')].find(v=>/^\d{1,24}$/.test(v))||'';
+ function pendiente(mensaje){
+  const repetir=intentos<10;
+  resultado.textContent=mensaje+(repetir?' Volveremos a consultar automáticamente.':' Guardá esta página y consultá de nuevo en unos minutos.')+' No vuelvas a pagar.';
+  if(repetir) espera=setTimeout(estado,6000);
  }
- $('revisar').onclick=estado;estado();
+ async function estado(){
+  clearTimeout(espera);
+  revisar.disabled=true;
+  if(!intentos) resultado.textContent='Consultando el pago…';
+  intentos++;
+  try{
+   const r=await api('estado',{compra,pago:intentos===1?pago:''});
+   if(r.descarga){
+    $('descarga').hidden=false;$('descarga').href=r.descarga;revisar.hidden=true;
+    resultado.textContent='Pago aprobado. Ya podés descargar '+modelos[r.app].titulo+' y su guía. Guardá esta página para volver a la compra.';
+   }else if(r.estado==='prueba'){
+    revisar.hidden=true;
+    resultado.textContent='Pago de prueba aprobado. La entrega está desactivada.';
+   }else if(['rejected','cancelled','refunded','charged_back'].includes(r.estado)){
+    resultado.textContent='No hay un pago aprobado vigente.';
+   }else if(r.estado==='sin_validar'){
+    resultado.textContent='El pago no coincide con los datos de esta compra. Conservá el comprobante y contactá al vendedor antes de volver a pagar.';
+   }else pendiente('Esperamos la confirmación de Mercado Pago.');
+  }catch(e){pendiente(e.message)}
+  finally{revisar.disabled=false}
+ }
+ revisar.onclick=()=>{intentos=0;estado()};estado();
 }else if(modelo){
  $('inicio').hidden=true;$('detalle').hidden=false;
  $('titulo').textContent=modelo.titulo;$('funciones').textContent=modelo.texto;

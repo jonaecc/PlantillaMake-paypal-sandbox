@@ -3,9 +3,14 @@ import { entregar } from "./entrega.mjs";
 import { randomUUID } from "node:crypto";
 export const productos = { turnos: "Turnos", pedidos: "Pedidos", clases: "Clases", ropa: "Ropa", alquileres: "Alquileres", ordenes: "Órdenes" };
 const json = (datos, status = 200) => Response.json(datos, { status, headers: { "cache-control": "no-store" } });
-function aprobado(p,venta,ref) {
-  return p.external_reference===ref && p.currency_id==="ARS" && p.live_mode===(venta.modo==="produccion")
-    && Number(p.transaction_amount)===venta.monto && p.status==="approved" && Number(p.transaction_amount_refunded||0)===0;
+function coincide(p,venta,ref,vendedor) {
+  const entorno = venta.modo==="produccion" ? p.live_mode===true :
+    venta.modo==="prueba" && !!vendedor && String(p.collector_id)===vendedor;
+  return entorno && p.external_reference===ref && p.currency_id==="ARS" &&
+    Number(p.transaction_amount)===venta.monto;
+}
+function aprobado(p) {
+  return p.status==="approved" && Number(p.transaction_amount_refunded||0)===0;
 }
 export async function vender(req, store, env, enviar = fetch, notificacion = false, crearTransporte) {
   const url = new URL(req.url);
@@ -26,6 +31,13 @@ export async function vender(req, store, env, enviar = fetch, notificacion = fal
     if (!r.ok) throw Error("No se pudo consultar Mercado Pago");
     return r.json();
   }
+  async function vendedorPrueba(venta) {
+    if (modo!=="prueba") return;
+    // Las compras anteriores al cambio no guardaban el vendedor verificado.
+    if (venta?.vendedor) return venta.vendedor;
+    const cuenta=await mp("/users/me");
+    if (cuenta.id && Array.isArray(cuenta.tags) && cuenta.tags.includes("test_user")) return String(cuenta.id);
+  }
   try {
     if (accion === "catalogo" && req.method === "GET") {
       return json(Object.fromEntries(Object.keys(productos).map(k => [k, activo(k) ? precio(k) : null])));
@@ -42,13 +54,9 @@ export async function vender(req, store, env, enviar = fetch, notificacion = fal
           !/^[a-zA-Z0-9._%+'-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$/.test(email)) {
         return json({error:"Revisá el nombre y el correo de entrega."},400);
       }
-      let vendedor;
-      if (modo==="prueba") {
-        const cuenta=await mp("/users/me");
-        if (!cuenta.id || !Array.isArray(cuenta.tags) || !cuenta.tags.includes("test_user")) {
-          return json({error:"No pudimos confirmar que el vendedor sea de prueba. Compra bloqueada."},503);
-        }
-        vendedor=String(cuenta.id);
+      const vendedor=await vendedorPrueba();
+      if (modo==="prueba" && !vendedor) {
+        return json({error:"No pudimos confirmar que el vendedor sea de prueba. Compra bloqueada."},503);
       }
       const ref = randomUUID(), volver = sitio + "/?compra=" + ref;
       const monto = precio(k);
@@ -66,7 +74,7 @@ export async function vender(req, store, env, enviar = fetch, notificacion = fal
           || (modo==="prueba" && String(pref.collector_id)!==vendedor)) {
         return json({error:"No pudimos validar el destino de la compra."},502);
       }
-      await store.setJSON(ref, { k, monto, modo, ...(modo==="produccion" ? {nombre,email} : {}), preferencia:pref.id, fecha:new Date().toISOString() });
+      await store.setJSON(ref, { k, monto, modo, ...(modo==="produccion" ? {nombre,email} : {vendedor}), preferencia:pref.id, fecha:new Date().toISOString() });
       return json({ ref, link });
     }
     if (notificacion && req.method === "POST") {
@@ -76,7 +84,7 @@ export async function vender(req, store, env, enviar = fetch, notificacion = fal
       const ref = pago.external_reference;
       if (!/^[0-9a-f-]{36}$/.test(ref)) return json({});
       const venta = await store.get(ref,{type:"json"});
-      if (!venta || venta.modo!==modo || !aprobado(pago,venta,ref)) return json({});
+      if (!venta || venta.modo!==modo || !coincide(pago,venta,ref,await vendedorPrueba(venta)) || !aprobado(pago)) return json({});
       await entregar(store,env,ref,venta,pago,productos[venta.k],recurso(venta.k),crearTransporte);
       return json({ok:true});
     }
@@ -89,9 +97,12 @@ export async function vender(req, store, env, enviar = fetch, notificacion = fal
       const id = url.searchParams.get("pago");
       const pagos = /^\d{1,24}$/.test(id) ? [await mp("/v1/payments/" + id)] :
         (await mp("/v1/payments/search?sort=date_created&criteria=desc&external_reference=" + ref)).results;
-      const propios = pagos.filter(p => p.external_reference === ref && p.currency_id === "ARS" &&
-        p.live_mode === (modo === "produccion") && Number(p.transaction_amount) === monto);
-      const ok = propios.find(p => aprobado(p,venta,ref));
+      const vendedor=await vendedorPrueba(venta);
+      const propios=pagos.filter(p=>coincide(p,venta,ref,vendedor));
+      const ok=propios.find(aprobado);
+      if (!propios.length && pagos.some(p=>p.external_reference===ref)) {
+        return json({app:k,estado:"sin_validar"});
+      }
       if (!ok) return json({ app:k, estado:propios[0]?.transaction_amount_refunded>0 ? "refunded" : propios[0]?.status || "pending" });
       // La descarga web funciona aunque Gmail esté temporalmente fuera de servicio.
       try { await entregar(store,env,ref,venta,ok,productos[k],recurso(k),crearTransporte); }

@@ -44,9 +44,13 @@ for (const app of Object.keys(productos)) test("Compra y entrega de " + app, asy
   tags=["test_user"];
   collector_id=456;
   assert.equal((await api("comprar&app="+app,"POST")).link,undefined);
-  pago={...base,external_reference:prueba.ref,live_mode:false};
+  pago={...base,external_reference:prueba.ref,collector_id:123,live_mode:false};
   assert.equal((await api("estado&compra="+prueba.ref)).estado,"prueba");
   assert.equal((await api("estado&compra="+prueba.ref)).descarga,undefined);
+  pago.live_mode=true;
+  assert.equal((await api("estado&compra="+prueba.ref)).estado,"prueba");
+  pago.collector_id=456;
+  assert.equal((await api("estado&compra="+prueba.ref)).estado,"sin_validar");
   delete variables.VENTAS;
   assert.equal((await api("catalogo"))[app],null);
 });
@@ -90,20 +94,21 @@ for(const modo of ["prueba","produccion"]) test("Retorno y dos avisos simultáne
     if(o?.onlyIfNew && datos.has(k))return {modified:false};
     datos.set(k,v);return {modified:true};
   }};
-  const p={id:123,external_reference:ref,status:"pending",transaction_amount:38000,currency_id:"ARS",live_mode:modo==="produccion"};
+  const p={id:123,collector_id:789,external_reference:ref,status:"pending",transaction_amount:38000,currency_id:"ARS",live_mode:modo==="produccion"};
   const correos=[];
   const correo=()=>({sendMail:async mensaje=>{
     correos.push(mensaje);
     return {messageId:"mensaje"};
   }});
-  async function simular(){
+  async function simular(url){
+    if (url.endsWith("/users/me")) return Response.json({id:789,tags:["test_user"]});
     return Response.json(p);
   }
   const aviso=()=>vender(new Request(destino,{method:"POST"}),store,env,simular,true,correo);
   const retorno=()=>vender(new Request(vars.SITE_URL+"/api/venta?accion=estado&pago=123&compra="+ref),store,env,simular,false,correo);
   await aviso();
   assert.equal(datos.size,1);
-  p.status="approved";
+  p.status="approved"; p.live_mode=true;
   const [r,a,b]=await Promise.all([retorno(),aviso(),aviso()]);
   assert.equal(a.status,200);assert.equal(b.status,200);
   assert.ok(datos.has("aprobada/"+ref));
