@@ -5,7 +5,7 @@ export const productos = { turnos: "Turnos", pedidos: "Pedidos", clases: "Clases
 const json = (datos, status = 200) => Response.json(datos, { status, headers: { "cache-control": "no-store" } });
 function coincide(p,venta,ref,vendedor) {
   const entorno = !!vendedor && String(p.collector_id)===vendedor &&
-    (venta.modo==="produccion" ? p.live_mode===true : venta.modo==="prueba" && p.live_mode===false);
+    (venta.modo==="produccion" ? p.live_mode===true : venta.modo==="prueba");
   return entorno && p.external_reference===ref && p.currency_id==="ARS" &&
     Number(p.transaction_amount)===venta.monto;
 }
@@ -38,7 +38,8 @@ export async function vender(req, store, env, enviar = fetch, notificacion = fal
     // Las compras de prueba anteriores al cambio no guardaban el vendedor verificado.
     if (venta?.vendedor) return venta.vendedor;
     const cuenta=await mp("/users/me");
-    const prueba=Array.isArray(cuenta.tags) && cuenta.tags.includes("test_user");
+    if(!Array.isArray(cuenta.tags))return;
+    const prueba=cuenta.tags.includes("test_user");
     if (cuenta.id && (modo==="prueba" ? prueba : modo==="produccion" && !prueba)) return String(cuenta.id);
   }
   try {
@@ -52,6 +53,9 @@ export async function vender(req, store, env, enviar = fetch, notificacion = fal
       if (!Object.hasOwn(productos, k) || !activo(k)) return json({ error: "Esta app aún no está en venta." }, 400);
       let cliente;
       try { cliente = await req.json(); } catch {}
+      if(!ensayo && (cliente?.precio!==precio(k) || cliente?.modo!==modo)){
+        return json({error:"Cambió el precio o el modo de venta. Guardá tu diseño y recargá la página para revisar el importe antes de continuar."},409);
+      }
       const nombre = typeof cliente?.nombre === "string" ? cliente.nombre.trim() : "";
       const email = typeof cliente?.email === "string" ? cliente.email.trim() : "";
       if (!nombre || nombre.length>80 || /[\r\n]/.test(nombre) || email.length>254 ||

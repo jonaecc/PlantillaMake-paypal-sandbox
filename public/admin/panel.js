@@ -96,10 +96,10 @@ function pintar(){
   }));
   $("buscar").oninput=$("filtro").onchange=filtrar;filtrar();
  }
- if(tab===3)vista.innerHTML=`<div class="notice">Pausar una plantilla conserva la demo. Si cambiás la carpeta, las compras anteriores también usarán el nuevo enlace.</div><div class="grid">${items.map(p=>`
+ if(tab===3)vista.innerHTML=`<div class="notice">Guardá cada precio en pesos enteros, sin puntos. Se aplica a las compras nuevas. Los enlaces de pago ya generados conservan su importe.</div><div class="grid">${items.map(p=>`
  <form class="box" data-id="${p.id}"><div class="line"><h2>${p.titulo}</h2><a target="_blank" rel="noopener" href="/?app=${p.id}">Ver demo ↗</a></div><br>
  <label>Precio en pesos<input type="number" name="precio" value="${p.precio}" min="1" required></label>
- <label>Carpeta de Google Drive<input name="link" value="${esc(p.link)}" type="url" required></label>
+ <details><summary>Carpeta de Google Drive</summary><small>Si cambiás la carpeta, las compras anteriores también usarán el nuevo enlace.</small><label>Enlace de entrega<input name="link" value="${esc(p.link)}" type="url"></label></details>
  <div class="line"><label><input type="checkbox" name="activo" ${p.activo?"checked":""}>Disponible</label><button>Guardar</button></div></form>`).join("")}</div>`;
  if(tab===4)vista.innerHTML=`<div class="grid" style="align-items:start"><form class="box"><h2>Identidad y soporte</h2><p>Estos datos aparecen en la confirmación de compra y el correo de entrega.</p>
  <label>Nombre de la marca<input name="marca" value="${esc(marca)}" maxlength="50" required></label>
@@ -125,5 +125,10 @@ $("vista").onsubmit=e=>{
  e.preventDefault();
  const id=e.target.dataset.id,d=Object.fromEntries(new FormData(e.target));
  if(["activar","desactivar"].includes(e.target.id))return pedir({accion:e.target.id,codigo:d.codigo});
- pedir(id?{accion:"producto",id,precio:Number(d.precio),link:d.link.trim(),activo:!!d.activo}:{accion:"marca",...d});
+ if(!id)return pedir({accion:"marca",...d});
+ const anterior=datos.items.find(p=>p.id===id);
+ const cambios={accion:"producto",id,precio:Number(d.precio)};
+ if(d.link.trim()!==anterior.link)cambios.link=d.link.trim();
+ if(!!d.activo!==anterior.activo)cambios.activo=!!d.activo;
+ pedir(cambios);
 };

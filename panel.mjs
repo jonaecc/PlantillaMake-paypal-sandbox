@@ -7,11 +7,15 @@ const fecha=()=>new Date().toISOString();
 export async function administrar(store,base,d,mp=fetch,transporte){
   const ajustes=await leer(store,"ajustes")||{};
   if(d.accion==="producto"){
-    if(!Object.hasOwn(productos,d.id)||!Number.isSafeInteger(d.precio)||d.precio<1||
-       !/^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/[\w-]+(?:\?[^\s"<>]*)?$/.test(d.link))
-      return {error:"Ingresá un precio entero positivo y el enlace de una carpeta de Google Drive."};
+    if(!Object.hasOwn(productos,d.id)||!Number.isSafeInteger(d.precio)||d.precio<1)
+      return {error:"Ingresá el precio en pesos enteros, mayor que cero."};
+    if(d.link!==undefined && !/^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/[\w-]+(?:\?[^\s"<>]*)?$/.test(d.link))
+      return {error:"Revisá el enlace de la carpeta de Google Drive."};
     ajustes.items??={};
-    ajustes.items[d.id]={precio:d.precio,link:d.link,activo:d.activo===true};
+    const item=ajustes.items[d.id]??={};
+    item.precio=d.precio;
+    if(d.link!==undefined)item.link=d.link;
+    if(typeof d.activo==="boolean")item.activo=d.activo;
     await store.setJSON("ajustes",ajustes);
   }
   if(d.accion==="marca"){

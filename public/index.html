@@ -316,9 +316,10 @@ if(compra){
   if(!$('datos').reportValidity()||perfil.nombre.trim().length<2)return;
   guardarPerfil(perfil,id);
  };
- let modoVenta='pausa';
+ let modoVenta='pausa',precioMostrado;
  api('catalogo').then(res=>{
   modoVenta=res._modo;
+  precioMostrado=res[id];
   if(res[id]){
    $('precio').textContent=new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(res[id])+' ARS';
    $('comprar').textContent=modoVenta==='produccion'?'Comprar app':'Probar compra · Simulación';
@@ -342,7 +343,7 @@ if(compra){
   $('pagar').disabled=true;
   $('aviso').textContent=modoVenta==='produccion'?'Preparando el pago…':'Preparando el pago de prueba…';
   try{
-   const r=await api('comprar',{app:id},'POST',{nombre:$('comprador').value,email:$('correo').value});
+   const r=await api('comprar',{app:id},'POST',{nombre:$('comprador').value,email:$('correo').value,precio:precioMostrado,modo:modoVenta});
    try{
     localStorage.setItem('ultima-compra',r.ref);
     localStorage.setItem('ultimo-diseno',JSON.stringify({ref:r.ref,id,perfil}));

@@ -17,7 +17,7 @@ for (const app of Object.keys(productos)) test("Compra y entrega de " + app, asy
     return Response.json(url.includes("/search?") ? {results:[pago]} : pago);
   }
   async function api(q, method="GET") {
-    const r = await vender(new Request(variables.SITE_URL+"/api/venta?accion="+q,{method,body:method==="POST"?JSON.stringify({nombre:"Ana",email:"ana@example.org"}):undefined}),store,env,mp,false,()=>({sendMail:async m=>{destinatario=m.to.address;return {messageId:"ejemplo"}}}));
+    const r = await vender(new Request(variables.SITE_URL+"/api/venta?accion="+q,{method,body:method==="POST"?JSON.stringify({nombre:"Ana",email:"ana@example.org",precio:500,modo:variables.VENTAS}):undefined}),store,env,mp,false,()=>({sendMail:async m=>{destinatario=m.to.address;return {messageId:"ejemplo"}}}));
     return r.json();
   }
   const catalogo = await api("catalogo");
@@ -53,7 +53,7 @@ for (const app of Object.keys(productos)) test("Compra y entrega de " + app, asy
   assert.equal((await api("estado&compra="+prueba.ref)).estado,"prueba");
   assert.equal((await api("estado&compra="+prueba.ref)).descarga,undefined);
   pago.live_mode=true;
-  assert.equal((await api("estado&compra="+prueba.ref)).estado,"sin_validar");
+  assert.equal((await api("estado&compra="+prueba.ref)).estado,"prueba");
   pago.collector_id=456;
   assert.equal((await api("estado&compra="+prueba.ref)).estado,"sin_validar");
   delete variables.VENTAS;
@@ -125,7 +125,7 @@ for(const modo of ["prueba","produccion"]) test("Retorno y dos avisos simultáne
     assert.ok(correos[0].text.includes(vars.DRIVE_ROPA));
     assert.equal(datos.get("correo/"+ref).estado,"enviado");
   }
-  const invalido=await vender(new Request(vars.SITE_URL+"/api/venta?accion=comprar&app=ropa",{method:"POST",body:'{"nombre":"Ana","email":"sin-arroba"}'}),store,env,simular,false,correo);
+  const invalido=await vender(new Request(vars.SITE_URL+"/api/venta?accion=comprar&app=ropa",{method:"POST",body:JSON.stringify({nombre:"Ana",email:"sin-arroba",precio:38000,modo})}),store,env,simular,false,correo);
   assert.equal(invalido.status,400);
 });
 
@@ -329,6 +329,38 @@ test("Solo el webhook de la prueba privada envía la muestra aunque el comprador
   assert.equal((await estado()).estado,"prueba");
 });
 
+test("Editar solo el precio conserva Drive y las preferencias anteriores",async()=>{
+ const store=memoria();
+ const vars={VENTAS:"prueba",MP_ACCESS_TOKEN:"simulado",SITE_URL:"https://tienda.example",
+   PRECIO_ROPA:"38000",DRIVE_ROPA:"https://drive.google.com/drive/folders/original"};
+ const env={get:k=>vars[k]},importes=[];
+ const mp=async(url,op)=>{
+   if(url.endsWith("/users/me"))return Response.json({id:42,tags:["test_user"]});
+   importes.push(JSON.parse(op.body).items[0].unit_price);
+   return Response.json({id:"pref",collector_id:42,init_point:"https://www.mercadopago.com.ar/checkout"});
+ };
+ const comprar=async precio=>vender(new Request(vars.SITE_URL+"/?accion=comprar&app=ropa",{
+   method:"POST",body:JSON.stringify({precio,modo:"prueba",nombre:"Ana",email:"ana@example.org"})
+ }),store,await configurar(store,env),mp);
+ const {ref}=await (await comprar(38000)).json();
+ const editar=precio=>administrar(store,env,{accion:"producto",id:"ropa",precio});
+ assert.ok((await editar(0)).error);
+ await editar(45000);
+ assert.equal(store.get(ref).monto,38000);
+ assert.equal(store.get("ajustes").items.ropa.link,undefined);
+ const config=await configurar(store,env);
+ assert.equal(config.get("DRIVE_ROPA"),vars.DRIVE_ROPA);
+ const catalogo=await vender(new Request(vars.SITE_URL+"/?accion=catalogo"),store,config);
+ assert.equal((await catalogo.json()).ropa,45000);
+ assert.equal((await comprar(38000)).status,409);
+ assert.equal((await comprar(45000)).status,200);
+ assert.deepEqual(importes,[38000,45000]);
+ const link="https://drive.google.com/drive/folders/personalizada";
+ await administrar(store,env,{accion:"producto",id:"ropa",precio:45000,activo:false,link});
+ await editar(46000);
+ assert.deepEqual(store.get("ajustes").items.ropa,{precio:46000,activo:false,link});
+});
+
 test("Producción entrega por webhook al correo del formulario sin retorno",async()=>{
   const store=memoria(),mensajes=[];
   const vars={SITE_URL:"https://tienda.example",VENTAS:"produccion",MP_ACCESS_TOKEN:"productivo",
@@ -347,7 +379,7 @@ test("Producción entrega por webhook al correo del formulario sin retorno",asyn
   };
   const smtp=()=>({sendMail:async m=>{mensajes.push(m);return {messageId:"entregado"}}});
   const compra=await vender(new Request(vars.SITE_URL+"/?accion=comprar&app=pedidos",{
-    method:"POST",body:JSON.stringify({nombre:"Ana",email:"ana@example.org"})
+    method:"POST",body:JSON.stringify({nombre:"Ana",email:"ana@example.org",precio:38000,modo:"produccion"})
   }),store,env,mp);
   assert.equal(compra.status,200);
   assert.equal(store.get(ref).email,"ana@example.org");
