@@ -18,7 +18,7 @@ export function firmado(req, clave) {
 export default async function webhook(req) {
   if (req.method!=="POST") return new Response(null,{status:405});
   const env = globalThis.Netlify?.env;
-  if (env?.get("VENTAS")!=="prueba" || !env.get("MP_WEBHOOK_SECRET")) return new Response(null,{status:503});
+  if (!["prueba","produccion"].includes(env?.get("VENTAS")) || !env.get("MP_WEBHOOK_SECRET")) return new Response(null,{status:503});
   const url = new URL(req.url);
   if (url.searchParams.get("type")!=="payment") return new Response(null,{status:204});
   if (!firmado(req,env.get("MP_WEBHOOK_SECRET"))) return new Response(null,{status:401});

@@ -65,7 +65,7 @@ function filas(lista){
 function pintar(){
  const {marca,modo,items,ventas,soporte}=datos;
  $("firma").hidden=marca!=="Mi App Fácil";$("marca").textContent=$("firma").hidden?marca:"";
- $("modo").textContent=modo==="prueba"?"Prueba · Sin cobros reales":"Ventas pausadas";
+ $("modo").textContent=modo==="prueba"?"Prueba · Sin cobros reales":modo==="produccion"?"Ventas reales":"Ventas pausadas";
  $("titulo").textContent=tab?secciones[tab]:"Resumen de ventas";
  $("nav").innerHTML=secciones.map((n,i)=>`<button data-tab="${i}" aria-current="${tab===i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${iconos[i]}"/></svg>${n}</button>`).join("");
  const aprobadas=ventas.filter(v=>v.aprobada),pruebas=aprobadas.filter(v=>v.modo==="prueba");
@@ -82,7 +82,7 @@ function pintar(){
  if(tab===1||tab===2){
   const lista=tab===1?ventas:aprobadas;
   vista.innerHTML=`<div class="box"><div class="tools"><input id="buscar" type="search" aria-label="Buscar" placeholder="Plantilla, correo o número de pago"><select id="filtro" aria-label="Estado"><option value="">Todos los estados</option>${tab===1?'<option value="si">Aprobados</option><option value="no">Sin confirmar</option>':'<option value="si">Enviados</option><option value="no">Sin envío o a revisar</option>'}</select></div>
-  <p>${tab===2?"Las pruebas se envían solo al Gmail de la tienda. Enviado significa que Gmail aceptó el mensaje.":"Sin confirmar incluye compras que se iniciaron y no se completaron."} El aviso indica si Mercado Pago notificó la aprobación directamente desde que empezó el registro.</p>
+  <p>${tab===2?(modo==="prueba"?"Las pruebas se envían solo al Gmail de la tienda.":"Las ventas reales se envían al correo indicado por el comprador.")+" Enviado significa que Gmail aceptó el mensaje.":"Sin confirmar incluye compras que se iniciaron y no se completaron."} El aviso indica si Mercado Pago notificó la aprobación directamente desde que empezó el registro.</p>
   <div id="lista"></div></div>`;
   if(tab===2&&modo==="prueba")vista.insertAdjacentHTML("afterbegin",`<section class="box" style="margin-bottom:18px">
   <h2>Probar entrega por webhook</h2><p>Generá una compra de Turnos y abrí el enlace en una ventana privada con tu comprador de prueba. Cuando Mercado Pago avise que se aprobó, la tienda enviará un único correo real con el enlace de Drive a tu propio Gmail. No necesitás volver a la tienda.</p>

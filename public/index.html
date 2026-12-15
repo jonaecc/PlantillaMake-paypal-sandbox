@@ -65,9 +65,9 @@ body{background:#f5f7fc;color:#10234b}button,.accion{background:#244cd7}.suave{b
 <dialog id="checkout" aria-labelledby="producto">
 <form id="destino">
 <img class="firma" src="/mi-app-facil.svg" alt="Mi App Fácil"><h2 id="producto"></h2><strong id="importe"></strong>
-<small>Prueba de Mercado Pago. Ingresá primero con el comprador de prueba en una ventana privada. Usá solo tarjetas de prueba. Sin cobros ni descargas. El correo de ejemplo no se guarda ni recibe mensajes.</small>
+<small id="avisoModo">Prueba de Mercado Pago. Ingresá primero con el comprador de prueba en una ventana privada. Usá solo tarjetas de prueba. Sin cobros ni descargas. El correo de ejemplo no se guarda ni recibe mensajes.</small>
 <label>Nombre<input id="comprador" required maxlength="80" autocomplete="off" placeholder="Ana"></label>
-<label>Correo de ejemplo (no se envía)<input id="correo" type="email" required maxlength="254" autocomplete="off" placeholder="ana@example.com"></label>
+<label><span id="etiquetaCorreo">Correo de ejemplo (no se envía)</span><input id="correo" type="email" required maxlength="254" autocomplete="off" placeholder="ana@example.com"></label>
 <p role="status" id="aviso"></p>
 <div class="acciones"><button id="pagar">Probar Mercado Pago</button><button class="suave" type="button" id="cancelar">Cancelar</button></div>
 </form></dialog>
@@ -316,7 +316,19 @@ if(compra){
   if(!$('datos').reportValidity()||perfil.nombre.trim().length<2)return;
   guardarPerfil(perfil,id);
  };
- api('catalogo').then(res=>{if(res[id]){$('precio').textContent=new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(res[id])+' ARS';$('comprar').textContent='Probar compra · Simulación';$('comprar').disabled=false}else $('error').textContent='Próximamente en venta.'}).catch(()=>$('error').textContent='Vista de muestra. Ventas desactivadas.');
+ let modoVenta='pausa';
+ api('catalogo').then(res=>{
+  modoVenta=res._modo;
+  if(res[id]){
+   $('precio').textContent=new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(res[id])+' ARS';
+   $('comprar').textContent=modoVenta==='produccion'?'Comprar app':'Probar compra · Simulación';
+   $('avisoModo').textContent=modoVenta==='produccion'?'El pago se realiza con Mercado Pago. Enviaremos la plantilla y su guía al correo que ingreses cuando se apruebe. Revisá que esté bien escrito.':'Prueba de Mercado Pago. Ingresá primero con el comprador de prueba en una ventana privada. Usá solo tarjetas de prueba. Sin cobros ni descargas. El correo de ejemplo no se guarda ni recibe mensajes.';
+   $('etiquetaCorreo').textContent=modoVenta==='produccion'?'Correo donde recibirás la plantilla':'Correo de ejemplo (no se envía)';
+   $('correo').autocomplete=modoVenta==='produccion'?'email':'off';
+   $('pagar').textContent=modoVenta==='produccion'?'Ir a Mercado Pago':'Probar Mercado Pago';
+   $('comprar').disabled=false;
+  }else $('error').textContent='Próximamente en venta.'
+ }).catch(()=>$('error').textContent='Vista de muestra. Ventas desactivadas.');
  $('datos').onsubmit=async e=>{
   e.preventDefault();if($('comprar').disabled||procesando)return;
   $('producto').textContent='Plantilla de '+modelos[id].titulo;
@@ -328,7 +340,7 @@ if(compra){
   e.preventDefault();
   if($('pagar').disabled)return;
   $('pagar').disabled=true;
-  $('aviso').textContent='Preparando el pago de prueba…';
+  $('aviso').textContent=modoVenta==='produccion'?'Preparando el pago…':'Preparando el pago de prueba…';
   try{
    const r=await api('comprar',{app:id},'POST',{nombre:$('comprador').value,email:$('correo').value});
    try{

@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { vender, productos } from "./vender.mjs";
 
 for (const app of Object.keys(productos)) test("Compra y entrega de " + app, async () => {
-  const variables = { GMAIL_USER:"tienda@example.org", GMAIL_APP_PASSWORD:"simulado", SITE_URL:"https://tienda.example", VENTAS:"produccion", MP_ACCESS_TOKEN:"simulado", ["PRECIO_"+app.toUpperCase()]:"500", ["DRIVE_"+app.toUpperCase()]:"https://drive.google.com/ejemplo-"+app };
+  const variables = { GMAIL_USER:"tienda@example.org", GMAIL_APP_PASSWORD:"simulado", MP_WEBHOOK_SECRET:"simulado", SITE_URL:"https://tienda.example", VENTAS:"produccion", MP_ACCESS_TOKEN:"simulado", ["PRECIO_"+app.toUpperCase()]:"500", ["DRIVE_"+app.toUpperCase()]:"https://drive.google.com/ejemplo-"+app };
   const env = {get:k=>variables[k]};
   const data = new Map();
   const store = { get:k=>data.get(k), setJSON:(k,v,o)=>{if(o?.onlyIfNew && data.has(k))return {modified:false}; data.set(k,v);return {modified:true}} };
-  let destinatario, preferencia, pago, tags=["test_user"], collector_id=123;
+  let destinatario, preferencia, pago, tags=[], collector_id=123;
   async function mp(url, opciones) {
     if (url.endsWith("/users/me")) return Response.json({id:123,tags});
     if (url.endsWith("/preferences")) {
@@ -22,14 +22,15 @@ for (const app of Object.keys(productos)) test("Compra y entrega de " + app, asy
   }
   const catalogo = await api("catalogo");
   assert.equal(catalogo[app],500);
+  assert.equal(catalogo._modo,"produccion");
   assert.ok(!JSON.stringify(catalogo).includes("drive"));
   const {ref} = await api("comprar&app="+app,"POST");
   assert.equal(preferencia.external_reference,ref);
   assert.equal(preferencia.items[0].unit_price,500);
   assert.ok(preferencia.back_urls.success.startsWith(variables.SITE_URL));
   assert.equal(preferencia.notification_url,variables.SITE_URL+"/api/mp/webhook");
-  const base = {external_reference:ref,currency_id:"ARS",transaction_amount:500,status:"approved",live_mode:true};
-  for (const caso of [{status:"pending"},{status:"rejected"},{currency_id:"USD"},{transaction_amount:10},{external_reference:"otra"},{live_mode:false},{transaction_amount_refunded:5}]) {
+  const base = {external_reference:ref,collector_id:123,currency_id:"ARS",transaction_amount:500,status:"approved",live_mode:true};
+  for (const caso of [{status:"pending"},{status:"rejected"},{currency_id:"USD"},{transaction_amount:10},{external_reference:"otra"},{collector_id:456},{live_mode:false},{transaction_amount_refunded:5}]) {
     pago={...base,...caso};
     assert.equal((await api("estado&compra="+ref+"&pago=123")).descarga,undefined);
   }
@@ -39,6 +40,7 @@ for (const app of Object.keys(productos)) test("Compra y entrega de " + app, asy
   assert.equal(data.get("correo/"+ref).estado,"enviado");
   assert.equal(destinatario,"ana@example.org");
   variables.VENTAS="prueba";
+  tags=["test_user"];
   const prueba=await api("comprar&app="+app,"POST");
   assert.equal(data.get(prueba.ref).email,undefined);
   assert.equal(prueba.link,"https://www.mercadopago.com.ar/checkout");
@@ -51,7 +53,7 @@ for (const app of Object.keys(productos)) test("Compra y entrega de " + app, asy
   assert.equal((await api("estado&compra="+prueba.ref)).estado,"prueba");
   assert.equal((await api("estado&compra="+prueba.ref)).descarga,undefined);
   pago.live_mode=true;
-  assert.equal((await api("estado&compra="+prueba.ref)).estado,"prueba");
+  assert.equal((await api("estado&compra="+prueba.ref)).estado,"sin_validar");
   pago.collector_id=456;
   assert.equal((await api("estado&compra="+prueba.ref)).estado,"sin_validar");
   delete variables.VENTAS;
@@ -65,7 +67,8 @@ test("La vidriera sin configurar muestra las seis demos y rechaza compras", asyn
   const res = await venta(new Request(base + "catalogo"));
   assert.equal(res.status, 200);
   const catalogo = await res.json();
-  assert.equal(Object.keys(catalogo).length, 6);
+  assert.equal(Object.keys(catalogo).length, 7);
+  assert.equal(catalogo._modo,"pausa");
   for (const app of Object.keys(productos)) {
     assert.equal(catalogo[app], null);
     const pago = await venta(new Request(base + "comprar&app=" + app, { method: "POST" }));
@@ -76,12 +79,12 @@ test("La vidriera sin configurar muestra las seis demos y rechaza compras", asyn
 import { createHmac } from "node:crypto";
 import webhook, { firmado } from "./netlify/functions/webhook.mjs";
 const destino="https://example.org/api/mp/webhook?type=payment&data.id=123";
-test("Webhook firmado y bloqueo de producción",async()=>{
+test("Webhook firmado y bloqueo con ventas pausadas",async()=>{
   const v1=createHmac("sha256","ejemplo").update("id:123;request-id:abc;ts:1234;").digest("hex");
   const req=new Request(destino,{method:"POST",headers:{"x-signature":"ts=1234,v1="+v1,"x-request-id":"abc"}});
   assert.ok(firmado(req,"ejemplo"));
   assert.ok(!firmado(req,"otro"));
-  globalThis.Netlify={env:{get:()=>"produccion"}};
+  globalThis.Netlify={env:{get:()=>"pausa"}};
   try {
     assert.equal((await webhook(req)).status,503);
     assert.equal((await venta(new Request("https://example.org/api/venta?accion=comprar&app=ropa",{method:"POST"}))).status,503);
@@ -91,7 +94,7 @@ for(const modo of ["prueba","produccion"]) test("Retorno y dos avisos simultáne
   const ref="abc12345-aaaa-bbbb-cccc-123456789012";
   const vars={SITE_URL:"https://example.org",VENTAS:modo,DRIVE_ROPA:"https://drive.google.com/ejemplo",PRECIO_ROPA:"38000"};
   const env={get:k=>vars[k]||"simulado"};
-  const base={modo,k:"ropa",email:"ana@example.com",nombre:"Ana",monto:38000};
+  const base={modo,k:"ropa",email:"ana@example.com",nombre:"Ana",monto:38000,vendedor:"789"};
   const datos=new Map([[ref,base]]);
   const store={get:k=>datos.get(k),setJSON(k,v,o){
     if(o?.onlyIfNew && datos.has(k))return {modified:false};
@@ -111,7 +114,7 @@ for(const modo of ["prueba","produccion"]) test("Retorno y dos avisos simultáne
   const retorno=()=>vender(new Request(vars.SITE_URL+"/api/venta?accion=estado&pago=123&compra="+ref),store,env,simular,false,correo);
   await aviso();
   assert.equal(datos.size,1);
-  p.status="approved"; p.live_mode=true;
+  p.status="approved";
   const [r,a,b]=await Promise.all([retorno(),aviso(),aviso()]);
   assert.equal(a.status,200);assert.equal(b.status,200);
   assert.ok(datos.has("aprobada/"+ref));
@@ -228,7 +231,7 @@ test("Productos, ajustes, historial y aviso independiente de la consulta",async(
  const nuevo=await configurar(store,env);
  const cat=await vender(new Request("https://example.org/?accion=catalogo"),store,nuevo);
  assert.equal((await cat.json()).ropa,null);
- const p={id:123,collector_id:123,external_reference:ref,currency_id:"ARS",transaction_amount:38000,status:"approved"};
+ const p={id:123,collector_id:123,external_reference:ref,currency_id:"ARS",transaction_amount:38000,status:"approved",live_mode:false};
  const mp=async url=>Response.json(url.includes("search?")?{results:[p]}:p);
  await vender(new Request(destino,{method:"POST"}),store,nuevo,mp,true);
  const [registro]=(await admin({})).ventas;
@@ -301,7 +304,7 @@ test("Solo el webhook de la prueba privada envía la muestra aunque el comprador
       assert.equal(pref.notification_url,variables.SITE_URL+"/api/mp/webhook");
       return Response.json({id:"pref",collector_id:42,init_point:"https://www.mercadopago.com.ar/checkout"});
     }
-    return Response.json({id:123,external_reference:ref,collector_id:42,status:"approved",transaction_amount:38000,currency_id:"ARS"});
+    return Response.json({id:123,external_reference:ref,collector_id:42,status:"approved",transaction_amount:38000,currency_id:"ARS",live_mode:false});
   };
   const smtp=()=>({sendMail:async m=>{mensajes.push(m);return {messageId:"prueba"}}});
   const d=await administrar(store,env,{accion:"ensayo"},simular,smtp);
@@ -313,7 +316,7 @@ test("Solo el webhook de la prueba privada envía la muestra aunque el comprador
   const consulta={accion:"consultar",ref};
   const sinPago=await administrar(store,env,consulta,async()=>Response.json({results:[]}),smtp);
   assert.equal(sinPago.consulta.estado,"sin_pago");
-  const datos=await administrar(store,env,consulta,async()=>Response.json({results:[{id:123,external_reference:ref,collector_id:42,status:"approved",transaction_amount:38000,currency_id:"ARS"}]}),smtp);
+  const datos=await administrar(store,env,consulta,async()=>Response.json({results:[{id:123,external_reference:ref,collector_id:42,status:"approved",transaction_amount:38000,currency_id:"ARS",live_mode:false}]}),smtp);
   assert.deepEqual(datos.consulta,{estado:"approved",pago:"123"});
   assert.equal(store.get("webhook/"+ref),undefined);
   assert.equal(store.get("aprobada/"+ref),undefined);
@@ -324,4 +327,37 @@ test("Solo el webhook de la prueba privada envía la muestra aunque el comprador
   assert.equal(mensajes[0].attachments[0].cid,"marca@miappfacil");
   assert.equal(store.get("prueba-correo/"+ref).estado,"enviado");
   assert.equal((await estado()).estado,"prueba");
+});
+
+test("Producción entrega por webhook al correo del formulario sin retorno",async()=>{
+  const store=memoria(),mensajes=[];
+  const vars={SITE_URL:"https://tienda.example",VENTAS:"produccion",MP_ACCESS_TOKEN:"productivo",
+    MP_WEBHOOK_SECRET:"firma",GMAIL_USER:"tienda@example.org",GMAIL_APP_PASSWORD:"clave",
+    DRIVE_PEDIDOS:"https://drive.google.com/drive/folders/pedidos",PRECIO_PEDIDOS:"38000"};
+  const env={get:k=>vars[k]};
+  let ref;
+  const mp=async(url,op)=>{
+    if(url.endsWith("/users/me"))return Response.json({id:77,tags:[]});
+    if(url.endsWith("/checkout/preferences")){
+      const p=JSON.parse(op.body);ref=p.external_reference;
+      return Response.json({id:"preferencia",collector_id:77,init_point:"https://www.mercadopago.com.ar/checkout"});
+    }
+    return Response.json({id:999,external_reference:ref,collector_id:77,status:"approved",
+      transaction_amount:38000,currency_id:"ARS",live_mode:true});
+  };
+  const smtp=()=>({sendMail:async m=>{mensajes.push(m);return {messageId:"entregado"}}});
+  const compra=await vender(new Request(vars.SITE_URL+"/?accion=comprar&app=pedidos",{
+    method:"POST",body:JSON.stringify({nombre:"Ana",email:"ana@example.org"})
+  }),store,env,mp);
+  assert.equal(compra.status,200);
+  assert.equal(store.get(ref).email,"ana@example.org");
+  await Promise.all(Array.from({length:2},()=>vender(new Request(destino,{method:"POST"}),store,env,mp,true,smtp)));
+  assert.equal(store.get("webhook/"+ref).pago,"999");
+  assert.equal(store.get("correo/"+ref).estado,"enviado");
+  assert.equal(mensajes.length,1);
+  assert.equal(mensajes[0].to.address,"ana@example.org");
+  assert.ok(mensajes[0].html.includes(vars.DRIVE_PEDIDOS));
+  delete vars.MP_WEBHOOK_SECRET;
+  const cerrado=await vender(new Request(vars.SITE_URL+"/?accion=catalogo"),store,env,mp);
+  assert.equal((await cerrado.json()).pedidos,null);
 });

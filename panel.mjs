@@ -76,5 +76,5 @@ export async function administrar(store,base,d,mp=fetch,transporte){
         pago:p?.pago,aprobada:p?.fecha,webhook:w?.fecha,correo:r?.estado||c?.estado,envio:r?.fecha||c?.fecha});
     }));
   }
-  return {ventas:ventas.sort((a,b)=>b.fecha.localeCompare(a.fecha)),items,marca:env.get("MARCA"),soporte:env.get("SOPORTE"),modo:modo==="prueba"?"prueba":"pausa"};
+  return {ventas:ventas.sort((a,b)=>b.fecha.localeCompare(a.fecha)),items,marca:env.get("MARCA"),soporte:env.get("SOPORTE"),modo:["prueba","produccion"].includes(modo)?modo:"pausa"};
 }
