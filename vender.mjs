@@ -12,7 +12,7 @@ function coincide(p,venta,ref,vendedor) {
 function aprobado(p) {
   return p.status==="approved" && Number(p.transaction_amount_refunded||0)===0;
 }
-export async function vender(req, store, env, enviar = fetch, notificacion = false, crearTransporte, ensayo = false) {
+export async function vender(req, store, env, enviar = fetch, notificacion = false, crearTransporte, ensayo = false, soloConsulta = false) {
   const url = new URL(req.url);
   const accion = url.searchParams.get("accion");
   const sitio = (env.get("SITE_URL") || "").replace(/\/+$/, "");
@@ -63,6 +63,7 @@ export async function vender(req, store, env, enviar = fetch, notificacion = fal
       const pref = await mp("/checkout/preferences", {
         items: [{ id:k, title:"Plantilla web de " + productos[k] + " + guía de instalación", quantity:1, currency_id:"ARS", unit_price:monto }],
         external_reference:ref,
+        notification_url:sitio+"/api/mp/webhook",
         back_urls:{ success:volver, pending:volver, failure:volver },
         ...(ensayo?{}:{auto_return:"approved"}),
         payment_methods:{ excluded_payment_types:[{id:"ticket"},{id:"atm"}] }
@@ -98,7 +99,7 @@ export async function vender(req, store, env, enviar = fetch, notificacion = fal
       const venta = await store.get(ref,{type:"json"});
       if (!venta || venta.modo !== modo) return json({ error:"No encontramos esta compra." },404);
       const { k, monto } = venta;
-      if (modo==="prueba" && venta.ensayo) {
+      if (modo==="prueba" && venta.ensayo && !soloConsulta) {
         const aviso=await store.get("webhook/"+ref,{type:"json"});
         return json({app:k,monto,estado:aviso?"prueba":"pending",ensayo:true});
       }
@@ -110,6 +111,11 @@ export async function vender(req, store, env, enviar = fetch, notificacion = fal
       const ok=propios.find(aprobado);
       if (!propios.length && pagos.some(p=>p.external_reference===ref)) {
         return json({app:k,estado:"sin_validar"});
+      }
+      if (soloConsulta) {
+        const p=ok||propios[0];
+        const estado=!p?"sin_pago":ok?"approved":Number(p.transaction_amount_refunded)>0?"refunded":p.status;
+        return json({estado,pago:p?.id?String(p.id):null});
       }
       if (!ok) return json({ app:k, estado:propios[0]?.transaction_amount_refunded>0 ? "refunded" : propios[0]?.status || "pending" });
       // La descarga web funciona aunque Gmail esté temporalmente fuera de servicio.

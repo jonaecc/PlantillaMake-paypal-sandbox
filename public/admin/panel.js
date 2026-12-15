@@ -17,6 +17,13 @@ async function pedir(body={}){
   if(r.status===401)salir();
   if(d.error||!r.ok)return aviso(d.error||"Revisá la conexión.");
   if(body.accion==="salir")return;
+  if(d.consulta){
+    const {estado,pago}=d.consulta;
+    const textos={sin_pago:"Sin pago encontrado para esta referencia",pending:"Pendiente",approved:"Pago aprobado",in_process:"En proceso",rejected:"Rechazado",cancelled:"Cancelado",refunded:"Reintegrado",charged_back:"Contracargo",sin_validar:"Los datos del pago no coinciden"};
+    const salida=$("mp-"+body.ref);
+    if(salida)salida.textContent="Mercado Pago · "+(textos[estado]||"Estado no confirmado")+(pago?" · "+pago:"")+". Consulta sin envío.";
+    return;
+  }
   if(d.segundo){$("segundo").hidden=false;$("codigo").required=true;$("codigo").focus();return}
   if(d.qr){
     $("preparacion").innerHTML=`<p>Escaneá el QR con tu app autenticadora o ingresá la clave manualmente. Tenés 10 minutos.</p>
@@ -49,7 +56,8 @@ function filas(lista){
  return lista.map(v=>`<div class="row"><div><b>${titulo(v.k)}</b><small>${fecha(v.fecha)}</small>
  ${tab?`<small>${esc(v.nombre||"")} ${esc(v.email||(v.ensayo?"Prueba de webhook · "+v.ref.slice(0,8):"Prueba sin destinatario"))}</small><small>${v.pago?"Pago "+esc(v.pago):"Ref. "+v.ref.slice(0,8)}</small>`:""}</div>
  <div><b>${dinero(v.monto)}</b><small>${v.modo==="prueba"?"Simulación":"Venta"}</small></div>
- <div>${chip(v.aprobada?"Aprobado":"Sin confirmar",v.aprobada?"yes":"muted")}<small>${v.webhook?"Aviso recibido · "+fecha(v.webhook):"Aviso sin registro"}</small></div>
+ <div>${chip(v.aprobada?"Aprobado":"Sin confirmar",v.aprobada?"yes":"muted")}<small>${v.webhook?"Aviso recibido · "+fecha(v.webhook):"Aviso sin registro"}</small>
+ ${tab===1&&v.modo==="prueba"&&datos.modo==="prueba"?`<button class="soft" data-consulta="${v.ref}">Consultar pago</button><small role="status" id="mp-${v.ref}"></small>`:""}</div>
  <div>${chip(v.correo==="enviado"?"Enviado":v.correo||"Sin envío",v.correo==="enviado"?"yes":v.correo?"":"muted")}
  ${v.envio?`<small>${fecha(v.envio)}</small>`:""}
  ${tab===2&&v.modo==="prueba"&&datos.modo==="prueba"?`<button data-ref="${v.ref}">${v.correo?"Reenviar":"Enviar"} a mi Gmail</button>`:""}</div></div>`).join("")||"<p>No hay operaciones para mostrar.</p>";
@@ -110,6 +118,7 @@ $("app").onclick=e=>{
  if(b.id==="ensayo"&&confirm("¿Crear una prueba que enviará un correo real a tu propio Gmail solo al recibir el aviso de pago aprobado?"))return pedir({accion:"ensayo"});
  if(b.id==="preparar")return pedir({accion:"preparar"});
  if(b.dataset.tab){tab=Number(b.dataset.tab);pintar();window.scrollTo(0,0)}
+ if(b.dataset.consulta)return pedir({accion:"consultar",ref:b.dataset.consulta});
  if(b.dataset.ref&&confirm("¿Enviar un correo real con el enlace de Drive al Gmail de la tienda?"))pedir({accion:"reenviar",ref:b.dataset.ref});
 };
 $("vista").onsubmit=e=>{

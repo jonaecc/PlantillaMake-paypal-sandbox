@@ -27,6 +27,7 @@ for (const app of Object.keys(productos)) test("Compra y entrega de " + app, asy
   assert.equal(preferencia.external_reference,ref);
   assert.equal(preferencia.items[0].unit_price,500);
   assert.ok(preferencia.back_urls.success.startsWith(variables.SITE_URL));
+  assert.equal(preferencia.notification_url,variables.SITE_URL+"/api/mp/webhook");
   const base = {external_reference:ref,currency_id:"ARS",transaction_amount:500,status:"approved",live_mode:true};
   for (const caso of [{status:"pending"},{status:"rejected"},{currency_id:"USD"},{transaction_amount:10},{external_reference:"otra"},{live_mode:false},{transaction_amount_refunded:5}]) {
     pago={...base,...caso};
@@ -248,6 +249,7 @@ import {randomUUID} from "node:crypto";
 function memoria(){
   const datos=new Map();
   return {
+    list:()=>({blobs:[...datos.keys()].map(key=>({key}))}),
     get:k=>datos.get(k)?.data,
     getWithMetadata:k=>datos.get(k),
     delete:k=>datos.delete(k),
@@ -296,6 +298,7 @@ test("Solo el webhook de la prueba privada envía la muestra aunque el comprador
     if(url.endsWith("preferences")){
       const pref=JSON.parse(op.body);ref=pref.external_reference;
       assert.equal(pref.auto_return,undefined);
+      assert.equal(pref.notification_url,variables.SITE_URL+"/api/mp/webhook");
       return Response.json({id:"pref",collector_id:42,init_point:"https://www.mercadopago.com.ar/checkout"});
     }
     return Response.json({id:123,external_reference:ref,collector_id:42,status:"approved",transaction_amount:38000,currency_id:"ARS"});
@@ -307,6 +310,14 @@ test("Solo el webhook de la prueba privada envía la muestra aunque el comprador
   assert.equal((await estado()).estado,"pending");
   assert.equal(mensajes.length,0);
   const avisar=()=>vender(new Request(destino,{method:"POST"}),store,env,simular,true,smtp);
+  const consulta={accion:"consultar",ref};
+  const sinPago=await administrar(store,env,consulta,async()=>Response.json({results:[]}),smtp);
+  assert.equal(sinPago.consulta.estado,"sin_pago");
+  const datos=await administrar(store,env,consulta,async()=>Response.json({results:[{id:123,external_reference:ref,collector_id:42,status:"approved",transaction_amount:38000,currency_id:"ARS"}]}),smtp);
+  assert.deepEqual(datos.consulta,{estado:"approved",pago:"123"});
+  assert.equal(store.get("webhook/"+ref),undefined);
+  assert.equal(store.get("aprobada/"+ref),undefined);
+  assert.equal(mensajes.length,0);
   await Promise.all([avisar(),avisar()]);
   assert.equal(mensajes.length,1);
   assert.equal(mensajes[0].to.address,variables.GMAIL_USER);

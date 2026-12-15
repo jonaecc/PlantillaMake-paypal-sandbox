@@ -21,6 +21,13 @@ export async function administrar(store,base,d,mp=fetch,transporte){
   }
   const env=await configurar(store,base);
   const modo=env.get("VENTAS");
+  if(d.accion==="consultar"){
+    if(!refValida(d.ref)||modo!=="prueba")return {error:"Operación de prueba inválida."};
+    const r=await vender(new Request("https://panel.local/?accion=estado&compra="+d.ref),store,env,mp,false,undefined,false,true);
+    const res=await r.json();
+    if(!r.ok)return {error:res.error||"No se pudo consultar Mercado Pago."};
+    return {consulta:res};
+  }
   if(d.accion==="ensayo"){
     if(modo!=="prueba"||!env.get("MP_WEBHOOK_SECRET")||!env.get("GMAIL_USER")||!env.get("GMAIL_APP_PASSWORD"))
       return {error:"Revisá el modo prueba y las variables de Gmail y del webhook."};
