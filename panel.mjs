@@ -21,6 +21,15 @@ export async function administrar(store,base,d,mp=fetch,transporte){
   }
   const env=await configurar(store,base);
   const modo=env.get("VENTAS");
+  if(d.accion==="ensayo"){
+    if(modo!=="prueba"||!env.get("MP_WEBHOOK_SECRET")||!env.get("GMAIL_USER")||!env.get("GMAIL_APP_PASSWORD"))
+      return {error:"Revisá el modo prueba y las variables de Gmail y del webhook."};
+    const req=new Request("https://panel.local/?accion=comprar&app=turnos",{method:"POST",
+      body:JSON.stringify({nombre:"Ensayo",email:"prueba@example.com"})});
+    const r=await vender(req,store,env,mp,false,undefined,true);
+    const res=await r.json();
+    return res.link?{enlace:res.link,referencia:res.ref.slice(0,8)}:{error:res.error||"No se pudo crear la prueba."};
+  }
   if(d.accion==="reenviar"){
     if(!refValida(d.ref)||modo!=="prueba")return {error:"El reenvío está desactivado."};
     const v=await leer(store,d.ref);
@@ -56,7 +65,7 @@ export async function administrar(store,base,d,mp=fetch,transporte){
       const v=await leer(store,ref);
       if(!v||!Object.hasOwn(productos,v.k))return;
       const [p,w,c,r]=await Promise.all([dato("aprobada/"+ref),dato("webhook/"+ref),dato((v.modo==="prueba"?"prueba-correo/":"correo/")+ref),dato("reenvio/"+ref)]);
-      ventas.push({ref,k:v.k,fecha:v.fecha,modo:v.modo,monto:v.monto,nombre:v.nombre,email:v.email,
+      ventas.push({ref,ensayo:!!v.ensayo,k:v.k,fecha:v.fecha,modo:v.modo,monto:v.monto,nombre:v.nombre,email:v.email,
         pago:p?.pago,aprobada:p?.fecha,webhook:w?.fecha,correo:r?.estado||c?.estado,envio:r?.fecha||c?.fecha});
     }));
   }

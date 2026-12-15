@@ -1,5 +1,5 @@
 // Un enlace público por producto. Cada intento tiene su propia referencia y precio.
-import { entregar } from "./entrega.mjs";
+import { entregar,pruebaAviso } from "./entrega.mjs";
 import { randomUUID } from "node:crypto";
 export const productos = { turnos: "Turnos", pedidos: "Pedidos", clases: "Clases", ropa: "Ropa", alquileres: "Alquileres", ordenes: "Órdenes" };
 const json = (datos, status = 200) => Response.json(datos, { status, headers: { "cache-control": "no-store" } });
@@ -12,7 +12,7 @@ function coincide(p,venta,ref,vendedor) {
 function aprobado(p) {
   return p.status==="approved" && Number(p.transaction_amount_refunded||0)===0;
 }
-export async function vender(req, store, env, enviar = fetch, notificacion = false, crearTransporte) {
+export async function vender(req, store, env, enviar = fetch, notificacion = false, crearTransporte, ensayo = false) {
   const url = new URL(req.url);
   const accion = url.searchParams.get("accion");
   const sitio = (env.get("SITE_URL") || "").replace(/\/+$/, "");
@@ -64,7 +64,7 @@ export async function vender(req, store, env, enviar = fetch, notificacion = fal
         items: [{ id:k, title:"Plantilla web de " + productos[k] + " + guía de instalación", quantity:1, currency_id:"ARS", unit_price:monto }],
         external_reference:ref,
         back_urls:{ success:volver, pending:volver, failure:volver },
-        auto_return:"approved",
+        ...(ensayo?{}:{auto_return:"approved"}),
         payment_methods:{ excluded_payment_types:[{id:"ticket"},{id:"atm"}] }
       });
       // Checkout Pro usa init_point también con vendedores de prueba.
@@ -74,7 +74,7 @@ export async function vender(req, store, env, enviar = fetch, notificacion = fal
           || (modo==="prueba" && String(pref.collector_id)!==vendedor)) {
         return json({error:"No pudimos validar el destino de la compra."},502);
       }
-      await store.setJSON(ref, { k, monto, modo, ...(modo==="produccion" ? {nombre,email} : {vendedor}), preferencia:pref.id, fecha:new Date().toISOString() });
+      await store.setJSON(ref, { k, monto, modo, ...(modo==="produccion" ? {nombre,email} : {vendedor,ensayo}), preferencia:pref.id, fecha:new Date().toISOString() });
       return json({ ref, link });
     }
     if (notificacion && req.method === "POST") {
@@ -87,6 +87,9 @@ export async function vender(req, store, env, enviar = fetch, notificacion = fal
       if (!venta || venta.modo!==modo || !coincide(pago,venta,ref,await vendedorPrueba(venta)) || !aprobado(pago)) return json({});
       await store.setJSON("webhook/"+ref,{fecha:new Date().toISOString(),pago:String(pago.id)},{onlyIfNew:true});
       await entregar(store,env,ref,venta,pago,productos[venta.k],recurso(venta.k),crearTransporte);
+      if (venta.ensayo && modo==="prueba") {
+        await pruebaAviso(store,env,ref,venta,productos[venta.k],recurso(venta.k),crearTransporte);
+      }
       return json({ok:true});
     }
     if (accion === "estado" && req.method === "GET") {
@@ -95,6 +98,10 @@ export async function vender(req, store, env, enviar = fetch, notificacion = fal
       const venta = await store.get(ref,{type:"json"});
       if (!venta || venta.modo !== modo) return json({ error:"No encontramos esta compra." },404);
       const { k, monto } = venta;
+      if (modo==="prueba" && venta.ensayo) {
+        const aviso=await store.get("webhook/"+ref,{type:"json"});
+        return json({app:k,monto,estado:aviso?"prueba":"pending",ensayo:true});
+      }
       const id = url.searchParams.get("pago");
       const pagos = /^\d{1,24}$/.test(id) ? [await mp("/v1/payments/" + id)] :
         (await mp("/v1/payments/search?sort=date_created&criteria=desc&external_reference=" + ref)).results;

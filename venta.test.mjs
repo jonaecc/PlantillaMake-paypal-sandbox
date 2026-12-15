@@ -241,3 +241,76 @@ test("Productos, ajustes, historial y aviso independiente de la consulta",async(
  assert.equal(correos[0].to.address,vars.GMAIL_USER);
  assert.ok(correos[0].html.includes(link));
 });
+
+import {acceso} from "./acceso.mjs";
+import {stepAt,codeFor} from "./totp.mjs";
+import {randomUUID} from "node:crypto";
+function memoria(){
+  const datos=new Map();
+  return {
+    get:k=>datos.get(k)?.data,
+    getWithMetadata:k=>datos.get(k),
+    delete:k=>datos.delete(k),
+    setJSON(k,data,o={}){
+      if((o.onlyIfNew&&datos.has(k))||(o.onlyIfMatch&&datos.get(k)?.etag!==o.onlyIfMatch))return {modified:false};
+      datos.set(k,{data,etag:randomUUID()});
+      return {modified:true};
+    }
+  };
+}
+test("2FA opcional, activación, sesión, código de uso único y recuperación",async()=>{
+  const store=memoria(),clave=randomUUID(),now=Date.now();
+  const pedir=(d,cookie="",ms=0)=>acceso(new Request("https://example.org/api/panel",{headers:{cookie:cookie.split(";")[0]}}),store,clave,d,"local",now+ms);
+  const login={accion:"ingresar",clave};
+  const s=await pedir(login);
+  assert.equal(s.doble,false);
+  const a=await pedir({accion:"preparar"},s.cookie);
+  assert.ok(a.datos.qr.startsWith("data:image/png"));
+  const codigo=codeFor(a.datos.secret,stepAt(now));
+  const activo=await pedir({accion:"activar",codigo},s.cookie);
+  assert.equal(activo.doble,true);
+  assert.equal((await pedir({},s.cookie)).status,401);
+  assert.ok((await pedir(login)).datos.segundo);
+  assert.equal((await pedir({...login,codigo})).status,400);
+  const siguiente=codeFor(a.datos.secret,stepAt(now)+1);
+  const inicio=await pedir({...login,codigo:siguiente},"",30000);
+  assert.ok(inicio.doble);
+  assert.ok((await pedir({},inicio.cookie,30000)).doble);
+  const r=await pedir({...login,codigo:a.datos.respaldo},"",30000);
+  assert.ok(r.recuperar);assert.equal(r.doble,false);
+  assert.equal((await pedir({},inicio.cookie,30000)).status,401);
+  const b=await pedir({accion:"preparar"},r.cookie);
+  assert.equal((await pedir({accion:"activar",codigo},r.cookie,610000)).status,400);
+  const alta=await pedir({accion:"activar",codigo:codeFor(b.datos.secret,stepAt(now))},r.cookie);
+  const baja=await pedir({accion:"desactivar",codigo:codeFor(b.datos.secret,stepAt(now)+1)},alta.cookie,30000);
+  assert.equal(baja.doble,false);
+});
+
+test("Solo el webhook de la prueba privada envía la muestra aunque el comprador no vuelva",async()=>{
+  const store=memoria(),mensajes=[];
+  const variables={SITE_URL:"https://example.org",VENTAS:"prueba",MP_ACCESS_TOKEN:"ejemplo",DRIVE_TURNOS:"https://drive.google.com/drive/folders/demo",PRECIO_TURNOS:"38000",MP_WEBHOOK_SECRET:"simulado",GMAIL_USER:"tienda@example.org",GMAIL_APP_PASSWORD:"prueba"};
+  const env={get:k=>variables[k]};
+  let ref;
+  const simular=async(url,op)=>{
+    if(url.endsWith("users/me"))return Response.json({id:42,tags:["test_user"]});
+    if(url.endsWith("preferences")){
+      const pref=JSON.parse(op.body);ref=pref.external_reference;
+      assert.equal(pref.auto_return,undefined);
+      return Response.json({id:"pref",collector_id:42,init_point:"https://www.mercadopago.com.ar/checkout"});
+    }
+    return Response.json({id:123,external_reference:ref,collector_id:42,status:"approved",transaction_amount:38000,currency_id:"ARS"});
+  };
+  const smtp=()=>({sendMail:async m=>{mensajes.push(m);return {messageId:"prueba"}}});
+  const d=await administrar(store,env,{accion:"ensayo"},simular,smtp);
+  assert.ok(d.enlace);
+  const estado=async()=> (await vender(new Request("https://example.org/?accion=estado&compra="+ref),store,env,simular,false,smtp)).json();
+  assert.equal((await estado()).estado,"pending");
+  assert.equal(mensajes.length,0);
+  const avisar=()=>vender(new Request(destino,{method:"POST"}),store,env,simular,true,smtp);
+  await Promise.all([avisar(),avisar()]);
+  assert.equal(mensajes.length,1);
+  assert.equal(mensajes[0].to.address,variables.GMAIL_USER);
+  assert.equal(mensajes[0].attachments[0].cid,"marca@miappfacil");
+  assert.equal(store.get("prueba-correo/"+ref).estado,"enviado");
+  assert.equal((await estado()).estado,"prueba");
+});

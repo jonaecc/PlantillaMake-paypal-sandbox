@@ -85,10 +85,18 @@ Para repetir las pruebas simuladas del servidor usá `node --test venta.test.mjs
 
 ## Panel privado en /admin/
 
-Creá ADMIN_TOKEN en Netlify para Functions con una clave exclusiva de al menos 16 caracteres, sin espacios al principio ni al final. Desplegá y abrí /admin/. La clave queda en memoria hasta recargar o salir. Sin ella la API del panel permanece cerrada.
+Creá ADMIN_TOKEN en Netlify para Functions con una clave exclusiva de al menos 16 caracteres, sin espacios al principio ni al final. Desplegá y abrí /admin/. Al ingresar, el panel usa una sesión privada de hasta 12 horas. Usá Salir para cerrarla. Sin ella la API del panel permanece cerrada.
 
 El panel muestra los intentos registrados, las aprobaciones históricas y los avisos de pago aprobados recibidos desde la incorporación del panel. Una aprobación por consulta no acredita por sí sola una notificación. Los importes son brutos históricos. No hay conciliación de devoluciones.
 
 En modo prueba los datos del formulario se descartan. Desde Entregas se puede enviar manualmente una muestra real al Gmail de la tienda. Revisá Enviados antes de repetir una entrega dudosa. La confirmación de Gmail indica aceptación del mensaje, no recepción. En producción la dirección procede del formulario y se guarda al iniciar la compra. Esta versión continúa bloqueando producción.
 
 Productos guarda cambios en Netlify Blobs con prioridad sobre las variables de ese producto. Pausar conserva la demo. El precio nuevo se aplica a compras nuevas y la carpeta nueva se usa también para futuras consultas de compras anteriores. Ajustes personaliza el correo y la confirmación. La configuración se comparte entre las funciones de venta y los avisos de Mercado Pago.
+
+## Verificación opcional en dos pasos
+
+En Ajustes, elegí Activar segundo paso. Escaneá el QR con el autenticador, guardá por separado el código de recuperación y confirmá con los seis dígitos de la app. La configuración vence en diez minutos. Al iniciar sesión, ingresá la clave y luego un código nuevo. Si perdiste el celular, ingresá el código de recuperación en lugar de los seis dígitos. Es de un solo uso, desactiva el segundo paso y permite volver a configurarlo. Para desactivar normalmente usá un código nuevo en Ajustes.
+
+## Prueba independiente de Mercado Pago
+
+En Entregas, Crear prueba de Turnos pide autorización para un correo al Gmail de la tienda. Copiá el enlace y usalo en una ventana privada con el comprador de prueba. Este ensayo no usa el retorno para confirmar ni enviar. Después de aprobar el pago, cerrá el checkout y actualizá Ventas y Entregas. Comprobá el identificador de la prueba, Aviso recibido y Enviado. No reenvíes manualmente antes de verificar la prueba. Si no aparece el aviso, revisá el historial de Webhooks en Mercado Pago. Las simulaciones iniciadas desde la vidriera no envían correo.

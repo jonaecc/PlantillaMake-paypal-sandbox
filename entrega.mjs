@@ -1,3 +1,5 @@
+import {readFile} from "node:fs/promises";
+const logo=()=>readFile("marca-correo.png");
 import nodemailer from "nodemailer";
 
 // Una compra conserva una única reserva de envío, incluso si coinciden retorno y webhook.
@@ -5,6 +7,12 @@ export async function entregar(store,env,ref,venta,pago,titulo,link,crearTranspo
   await store.setJSON("aprobada/"+ref,{pago:String(pago.id),fecha:new Date().toISOString(),modo:venta.modo},{onlyIfNew:true});
   if (venta.modo!=="produccion") return;
   return enviarCorreo(store,env,ref,venta,titulo,link,crearTransporte,false);
+}
+
+export async function pruebaAviso(store,env,ref,venta,titulo,link,crearTransporte=nodemailer.createTransport){
+  if(!venta.ensayo || venta.modo!=="prueba" || env.get("VENTAS")!=="prueba")throw Error("Prueba no autorizada");
+  const estado=await enviarCorreo(store,env,ref,venta,titulo,link,crearTransporte,true);
+  if(estado==="autenticacion")throw Error("Gmail pendiente");
 }
 
 export function reenviar(store,env,ref,venta,titulo,link,id,crearTransporte=nodemailer.createTransport) {
@@ -44,6 +52,7 @@ async function enviarCorreo(store,env,ref,venta,titulo,link,crearTransporte,prue
       from:{name:marca,address:user},
       to:{address:email,name:prueba?"Mi App Fácil":venta.nombre},
       subject:(prueba?"[PRUEBA] ":"")+"Tu plantilla de "+titulo+" | "+marca,
+      attachments:marca==="Mi App Fácil"?[{filename:"mi-app-facil.png",content:await logo(),cid:"marca@miappfacil"}]:[],
       html,replyTo:soporte||undefined,text:texto.replaceAll("Mi App Fácil",()=>marca)+(soporte?"\nAyuda: "+soporte:"")
     });
   } catch (error) {
@@ -63,15 +72,15 @@ async function enviarCorreo(store,env,ref,venta,titulo,link,crearTransporte,prue
 const escapar=s=>String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
 export function correoHTML({marca,soporte,titulo,link,venta,prueba}){
   const zip=venta.k[0].toUpperCase()+venta.k.slice(1)+".zip";
-  return `<!doctype html><html lang="es"><body style="margin:0;background:#f6f5ee;color:#16382f;font:16px/1.55 Arial,sans-serif">
+  return `<!doctype html><html lang="es"><body style="margin:0;background:#f4f6fb;color:#16382f;font:16px/1.55 Arial,sans-serif">
   <table role="presentation" width="100%" cellspacing="0"><tr><td align="center" style="padding:24px 8px">
   <table role="presentation" width="100%" cellspacing="0" style="max-width:560px;background:white;border-radius:16px;overflow:hidden">
-  <tr><td style="background:#143f35;color:white;padding:26px;font-size:21px"><strong>✳ &nbsp;${escapar(marca)}</strong></td></tr>
+  <tr><td style="background:#101e42;color:white;padding:26px;font-size:21px">${marca==="Mi App Fácil"?'<img width="190" alt="Mi App Fácil" src="cid:marca@miappfacil">':escapar(marca)}</td></tr>
   <tr><td style="padding:26px">
   ${prueba?"<b>Prueba de entrega · Sin cobro real</b>":"Hola, "+escapar(venta.nombre)+"."}
   <h1 style="font-size:30px;line-height:1.12;letter-spacing:-1px">Tu plantilla de ${escapar(titulo)} está lista</h1>
   <p>${prueba?"Importe simulado":"Pago aprobado"} · $${venta.monto.toLocaleString("es-AR")} ARS</p>
-  <p style="margin:28px 0"><a style="background:#16493c;color:white;text-decoration:none;font-weight:bold;padding:15px 20px;border-radius:10px;display:inline-block" href="${escapar(link)}">Abrir carpeta en Drive ↗</a></p>
+  <p style="margin:28px 0"><a style="background:#244cd7;color:white;text-decoration:none;font-weight:bold;padding:15px 20px;border-radius:10px;display:inline-block" href="${escapar(link)}">Abrir carpeta en Drive ↗</a></p>
   <h2 style="font-size:19px">Primeros pasos</h2>
   <p>1. Descargá <b>${escapar(zip)}</b> y <b>Empeza-aca.pdf</b>.</p>
   <p>2. Abrí la guía y seguí las capturas para publicar tu web.</p>
