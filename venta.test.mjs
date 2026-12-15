@@ -7,11 +7,12 @@ for (const app of Object.keys(productos)) test("Compra y entrega de " + app, asy
   const env = {get:k=>variables[k]};
   const data = new Map();
   const store = { get:k=>data.get(k), setJSON:(k,v,o)=>{if(o?.onlyIfNew && data.has(k))return {modified:false}; data.set(k,v);return {modified:true}} };
-  let preferencia, pago;
+  let preferencia, pago, tags=["test_user"], collector_id=123;
   async function mp(url, opciones) {
+    if (url.endsWith("/users/me")) return Response.json({id:123,tags});
     if (url.endsWith("/preferences")) {
       preferencia = JSON.parse(opciones.body);
-      return Response.json({id:"pref",init_point:"https://example.com",sandbox_init_point:"https://sandbox.mercadopago.com.ar/prueba"});
+      return Response.json({id:"pref",collector_id,init_point:"https://www.mercadopago.com.ar/checkout",sandbox_init_point:"https://sandbox.mercadopago.com.ar/prueba"});
     }
     return Response.json(url.includes("/search?") ? {results:[pago]} : pago);
   }
@@ -37,6 +38,12 @@ for (const app of Object.keys(productos)) test("Compra y entrega de " + app, asy
   assert.equal(data.get("correo/"+ref).estado,"enviado");
   variables.VENTAS="prueba";
   const prueba=await api("comprar&app="+app,"POST");
+  assert.equal(prueba.link,"https://www.mercadopago.com.ar/checkout");
+  tags=[];
+  assert.equal((await api("comprar&app="+app,"POST")).link,undefined);
+  tags=["test_user"];
+  collector_id=456;
+  assert.equal((await api("comprar&app="+app,"POST")).link,undefined);
   pago={...base,external_reference:prueba.ref,live_mode:false};
   assert.equal((await api("estado&compra="+prueba.ref)).estado,"prueba");
   assert.equal((await api("estado&compra="+prueba.ref)).descarga,undefined);

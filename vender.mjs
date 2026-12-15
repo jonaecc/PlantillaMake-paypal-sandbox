@@ -42,6 +42,14 @@ export async function vender(req, store, env, enviar = fetch, notificacion = fal
           !/^[a-zA-Z0-9._%+'-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$/.test(email)) {
         return json({error:"Revisá el nombre y el correo de entrega."},400);
       }
+      let vendedor;
+      if (modo==="prueba") {
+        const cuenta=await mp("/users/me");
+        if (!cuenta.id || !Array.isArray(cuenta.tags) || !cuenta.tags.includes("test_user")) {
+          return json({error:"No pudimos confirmar que el vendedor sea de prueba. Compra bloqueada."},503);
+        }
+        vendedor=String(cuenta.id);
+      }
       const ref = randomUUID(), volver = sitio + "/?compra=" + ref;
       const monto = precio(k);
       const pref = await mp("/checkout/preferences", {
@@ -51,8 +59,13 @@ export async function vender(req, store, env, enviar = fetch, notificacion = fal
         auto_return:"approved",
         payment_methods:{ excluded_payment_types:[{id:"ticket"},{id:"atm"}] }
       });
-      const link = modo === "prueba" ? pref.sandbox_init_point : pref.init_point;
-      if (!link || !pref.id || (modo==="prueba" && !/^https:\/\/sandbox\.mercadopago\.com\.ar\//.test(link))) throw Error("Preferencia incompleta");
+      // Checkout Pro usa init_point también con vendedores de prueba.
+      const link = pref.init_point;
+      const destino = new URL(link);
+      if (!pref.id || !["https://www.mercadopago.com.ar","https://www.mercadopago.com"].includes(destino.origin)
+          || (modo==="prueba" && String(pref.collector_id)!==vendedor)) {
+        return json({error:"No pudimos validar el destino de la compra."},502);
+      }
       await store.setJSON(ref, { k, monto, modo, ...(modo==="produccion" ? {nombre,email} : {}), preferencia:pref.id, fecha:new Date().toISOString() });
       return json({ ref, link });
     }
