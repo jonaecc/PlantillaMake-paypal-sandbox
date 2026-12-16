@@ -102,7 +102,7 @@ export async function vender(req, store, env, enviar = fetch, notificacion = fal
     const descarga=accion==="descargar";
     if ((accion==="estado" || descarga) && req.method==="GET") {
       const tipo=url.searchParams.get("tipo");
-      if(descarga && (modo!=="produccion" || !["zip","pdf"].includes(tipo)))
+      if(descarga && (modo!=="produccion" || tipo!=="zip"))
         return json({error:"Descarga no disponible."},403);
       const ref = url.searchParams.get("compra");
       if (!/^[0-9a-f-]{36}$/.test(ref)) return json({ error:"Compra inválida." }, 400);
@@ -129,13 +129,13 @@ export async function vender(req, store, env, enviar = fetch, notificacion = fal
         return json({estado,pago:p?.id?String(p.id):null});
       }
       if (!ok) return json({ app:k, estado:propios[0]?.transaction_amount_refunded>0 ? "refunded" : propios[0]?.status || "pending" });
-      if(descarga)return await descargar(archivos(),store,ref,k,tipo);
+      if(descarga)return await descargar(archivos(),store,ref,k);
       try { await registrar(store,ref,venta,ok); }
       catch { console.warn("No se pudo registrar la aprobación"); }
       const resumen={app:k,monto,marca:env.get("MARCA")||"Mi App Fácil",soporte:env.get("SOPORTE")||""};
       if (modo === "prueba") return json({ ...resumen, estado:"prueba" });
       const enlace="/api/venta?accion=descargar&compra="+ref+(/^\d{1,24}$/.test(ok.id)?"&pago="+ok.id:"");
-      return json({ ...resumen, estado:"approved", descarga:enlace+"&tipo=zip", guia:enlace+"&tipo=pdf" });
+      return json({ ...resumen, estado:"approved", descarga:enlace+"&tipo=zip" });
     }
     return json({error:"Operación no disponible."},404);
   } catch { return json({error:"No pudimos consultar la operación. Volvé a intentar en unos instantes."},502); }

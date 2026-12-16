@@ -28,7 +28,7 @@ article nav a:focus-visible{outline:3px solid #927840;outline-offset:3px}
 @media(max-width:380px){article>div{padding:14px}article nav a{font-size:13px}article nav a:last-child{padding-inline:9px}}
 #checkout{width:min(420px,94vw);padding:24px;border:none;border-radius:20px;color:inherit;background:#fffef9}
 #checkout::backdrop{background:#14231ecc}#checkout h2{margin:6px 0}#checkout input{width:100%;margin:4px 0 14px}#checkout label{display:block}
-#checkout small{display:block;background:#fff1ce;padding:12px;margin:14px 0;border-radius:10px}
+#checkout small+small{background:transparent;padding:0;font-size:14px;line-height:1.4}#checkout small{display:block;background:#fff1ce;padding:12px;margin:14px 0;border-radius:10px}
 #checkout .acciones{display:flex;gap:8px;flex-wrap:wrap}
 #compra{max-width:620px;margin:44px auto;background:white;padding:clamp(20px,5vw,44px);border-radius:22px;border:1px solid #dbe5dc}
 #compra h2{font:700 clamp(28px,5vw,39px)/1.12 system-ui;letter-spacing:-.05em}
@@ -60,12 +60,13 @@ body{background:#f5f7fc;color:#10234b}button,.accion{background:#244cd7}.suave{b
 <div class="pieDemo"><span id="pista"></span><button id="reiniciar">Reiniciar demo</button></div>
 <small>Usá datos ficticios. Los cambios duran hasta que salgas de esta página. No se envían mensajes ni se procesan cobros en la demo.</small>
 <div role="status" id="avisoDemo" hidden></div></div></div>
-<div id="compra" hidden><div id="sello" hidden>✓</div><h2 id="confirmacion">Tu compra</h2><div id="resumen"></div><p id="resultado" role="status"></p><a hidden id="descarga" class="accion" rel="noreferrer">Descargar ZIP</a> <a hidden id="guia" class="accion" rel="noreferrer">Descargar guía PDF</a><button id="guardarDespues" hidden class="suave">Guardar mi diseño</button> <button id="revisar">Volver a comprobar el pago</button>
-<section hidden id="pasos"><h3>Cómo empezar</h3><ol><li>Descargá el ZIP y <b>Empeza-aca.pdf</b>.</li><li>Seguí la guía para publicar la aplicación.</li><li>Importá tu diseño en <b>Ajustes → Mi marca</b>.</li></ol></section><p><a hidden id="ayuda">Contactar a soporte</a></p></div>
+<div id="compra" hidden><div id="sello" hidden>✓</div><h2 id="confirmacion">Tu compra</h2><div id="resumen"></div><p id="resultado" role="status"></p><a hidden id="descarga" class="accion" rel="noreferrer">Descargar guía y plantilla (ZIP)</a><button id="guardarDespues" hidden class="suave">Guardar mi diseño</button> <button id="revisar">Volver a comprobar el pago</button>
+<section hidden id="pasos"><h3>Cómo empezar</h3><ol><li>Descargá el ZIP y extraé todo su contenido.</li><li>Abrí <b>Empeza-aca.pdf</b> dentro de la carpeta y seguí los pasos.</li><li>Importá tu diseño en <b>Ajustes → Mi marca</b>.</li></ol></section><p><a hidden id="ayuda">Consultar por la compra</a></p></div>
 <dialog id="checkout" aria-labelledby="producto">
 <form id="destino">
 <img class="firma" src="/mi-app-facil.svg" alt="Mi App Fácil"><h2 id="producto"></h2><strong id="importe"></strong>
 <small id="avisoModo">Prueba de Mercado Pago. Ingresá primero con el comprador de prueba en una ventana privada. Usá solo tarjetas de prueba. Sin cobros ni descargas. El correo de ejemplo no se guarda ni recibe mensajes.</small>
+<small>La plantilla se entrega tal cual, sin soporte técnico oficial ni actualizaciones. La instalás por tu cuenta con la guía y ayuda de IA.</small>
 <label>Nombre<input id="comprador" required maxlength="80" autocomplete="off" placeholder="Ana"></label>
 <label><span id="etiquetaCorreo">Correo de ejemplo (no se envía)</span><input id="correo" type="email" required maxlength="254" autocomplete="off" placeholder="ana@example.com"></label>
 <p role="status" id="aviso"></p>
@@ -211,7 +212,7 @@ if(compra){
    }
    if(r.descarga){
     $('pasos').hidden=false;
-    $('descarga').hidden=false;$('descarga').href=r.descarga;$('guia').hidden=false;$('guia').href=r.guia;revisar.hidden=true;
+    $('descarga').hidden=false;$('descarga').href=r.descarga;revisar.hidden=true;
     resultado.textContent='Pago aprobado. Ya podés descargar '+modelos[r.app].titulo+' y su guía. Guardá esta página para volver a descargar los archivos. El enlace es privado, no lo compartas.';
    }else if(r.estado==='prueba'){
     revisar.hidden=true;
@@ -323,7 +324,7 @@ if(compra){
   if(res[id]){
    $('precio').textContent=new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(res[id])+' ARS';
    $('comprar').textContent=modoVenta==='produccion'?'Comprar app':'Probar compra · Simulación';
-   $('avisoModo').textContent=modoVenta==='produccion'?'El pago se realiza con Mercado Pago. Cuando se apruebe, volvé a esta página para descargar la plantilla y la guía. No se envían por correo.':'Prueba de Mercado Pago. Ingresá primero con el comprador de prueba en una ventana privada. Usá solo tarjetas de prueba. Sin cobros ni descargas. El correo de ejemplo no se guarda ni recibe mensajes.';
+   $('avisoModo').textContent=modoVenta==='produccion'?'El pago se realiza con Mercado Pago. Cuando se apruebe, volvé a esta página para descargar un ZIP con la guía y la plantilla.':'Prueba de Mercado Pago. Ingresá primero con el comprador de prueba en una ventana privada. Usá solo tarjetas de prueba. Sin cobros ni descargas. El correo de ejemplo no se guarda ni recibe mensajes.';
    $('etiquetaCorreo').textContent=modoVenta==='produccion'?'Correo de contacto':'Correo de ejemplo (no se envía)';
    $('correo').autocomplete=modoVenta==='produccion'?'email':'off';
    $('pagar').textContent=modoVenta==='produccion'?'Ir a Mercado Pago':'Probar Mercado Pago';

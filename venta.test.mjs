@@ -44,14 +44,18 @@ for (const app of Object.keys(productos)) test("Compra y entrega de " + app, asy
   }
   pago=base;
   const {descarga,guia}=await api("estado&compra="+ref);
-  for(const [url,nombre,tipo] of [[descarga,app[0].toUpperCase()+app.slice(1)+".zip","zip"],[guia,"Empeza-aca.pdf","pdf"]]){
-    const r=await bajar(url+"&app=otra");
-    assert.equal(r.status,200);
-    assert.match(r.headers.get("cache-control"),/no-store/);
-    assert.ok(r.headers.get("content-disposition").includes(nombre));
-    assert.deepEqual(Buffer.from(await r.arrayBuffer()),await readFile("entregas/"+app+"/"+nombre));
-    assert.ok(data.get("descarga/"+ref+"/"+tipo).fecha);
-  }
+  assert.equal(guia,undefined);
+  assert.equal((await bajar(descarga.replace("tipo=zip","tipo=pdf"))).status,403);
+  const nombre=app[0].toUpperCase()+app.slice(1)+".zip";
+  const r=await bajar(descarga+"&app=otra");
+  assert.equal(r.status,200);
+  assert.equal(r.headers.get("content-type"),"application/zip");
+  assert.match(r.headers.get("cache-control"),/no-store/);
+  assert.ok(r.headers.get("content-disposition").includes(nombre));
+  const paquete=Buffer.from(await r.arrayBuffer());
+  assert.deepEqual(paquete,await readFile("entregas/"+app+"/"+nombre));
+  assert.ok(paquete.includes("Empeza-aca.pdf"));
+  assert.ok(data.get("descarga/"+ref+"/zip").fecha);
   pago={...base,transaction_amount_refunded:1};
   assert.equal((await bajar(descarga)).status,403);
   assert.equal((await bajar(descarga.replace("tipo=zip","tipo=otro"))).status,403);

@@ -52,9 +52,9 @@ export async function administrar(store,base,d,mp=fetch,blobs){
     await Promise.all(refs.slice(i,i+8).map(async ref=>{
       const v=await leer(store,ref);
       if(!v||!Object.hasOwn(productos,v.k))return;
-      const [p,w,zip,pdf]=await Promise.all([dato("aprobada/"+ref),dato("webhook/"+ref),dato("descarga/"+ref+"/zip"),dato("descarga/"+ref+"/pdf")]);
+      const [p,w,zip]=await Promise.all([dato("aprobada/"+ref),dato("webhook/"+ref),dato("descarga/"+ref+"/zip")]);
       ventas.push({ref,ensayo:!!v.ensayo,k:v.k,fecha:v.fecha,modo:v.modo,monto:v.monto,nombre:v.nombre,email:v.email,
-        pago:p?.pago,aprobada:p?.fecha,webhook:w?.fecha,zip:zip?.fecha,pdf:pdf?.fecha});
+        pago:p?.pago,aprobada:p?.fecha,webhook:w?.fecha,zip:zip?.fecha});
     }));
   }
   return {ventas:ventas.sort((a,b)=>b.fecha.localeCompare(a.fecha)),items,marca:env.get("MARCA"),soporte:env.get("SOPORTE"),modo:["prueba","produccion"].includes(modo)?modo:"pausa"};

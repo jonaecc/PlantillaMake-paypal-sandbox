@@ -58,7 +58,7 @@ function filas(lista){
  <div><b>${dinero(v.monto)}</b><small>${v.modo==="prueba"?"Simulación":"Venta"}</small></div>
  <div>${chip(v.aprobada?"Aprobado":"Sin confirmar",v.aprobada?"yes":"muted")}<small>${v.webhook?"Aviso recibido · "+fecha(v.webhook):"Aviso sin registro"}</small>
  ${tab===1&&v.modo==="prueba"&&datos.modo==="prueba"?`<button class="soft" data-consulta="${v.ref}">Consultar pago</button><small role="status" id="mp-${v.ref}"></small>`:""}</div>
- <div>${v.modo==="prueba"?"Simulación":v.aprobada?["zip","pdf"].map(t=>chip(t.toUpperCase()+(v[t]?" solicitado":" sin solicitar"),v[t]?"yes":"muted")+(v[t]?"<small>"+fecha(v[t])+"</small>":"")).join(" "):"—"}
+ <div>${v.modo==="prueba"?"Simulación":v.aprobada?chip(v.zip?"ZIP solicitado":"ZIP sin solicitar",v.zip?"yes":"muted")+(v.zip?"<small>"+fecha(v.zip)+"</small>":""):"—"}
  ${tab===2&&v.modo==="produccion"&&v.aprobada?`<button class="soft" data-recuperar="${v.ref}">Copiar enlace privado</button>`:""}</div></div>`).join("")||"<p>No hay operaciones para mostrar.</p>";
 
 
@@ -83,7 +83,7 @@ function pintar(){
  if(tab===1||tab===2){
   const lista=tab===1?ventas:aprobadas;
   vista.innerHTML=`<div class="box"><div class="tools"><input id="buscar" type="search" aria-label="Buscar" placeholder="Plantilla, correo o número de pago"><select id="filtro" aria-label="Estado"><option value="">Todos los estados</option>${tab===1?'<option value="si">Aprobados</option><option value="no">Sin confirmar</option>':'<option value="si">ZIP solicitado</option><option value="no">ZIP sin solicitar</option>'}</select></div>
-  <p>${tab===2?"Se registra la primera solicitud de cada archivo. No se puede confirmar que terminó la descarga.":"Sin confirmar incluye compras que se iniciaron y no se completaron."} El aviso indica si Mercado Pago notificó la aprobación.</p>
+  <p>${tab===2?"Se registra la primera solicitud del ZIP con la guía y la plantilla. No se puede confirmar que terminó la descarga.":"Sin confirmar incluye compras que se iniciaron y no se completaron."} El aviso indica si Mercado Pago notificó la aprobación.</p>
   <div id="lista"></div></div>`;
   if(tab===2&&modo==="prueba")vista.insertAdjacentHTML("afterbegin",`<section class="box" style="margin-bottom:18px">
   <h2>Probar el webhook</h2><p>Pagá con un comprador de prueba en una ventana privada. El aviso se registra aunque no vuelvas a la tienda. No se entregan archivos.</p>
@@ -100,11 +100,11 @@ function pintar(){
  if(tab===3)vista.innerHTML=`<div class="notice">Guardá cada precio en pesos enteros, sin puntos. Se aplica a las compras nuevas. Los enlaces de pago ya generados conservan su importe.</div><div class="grid">${items.map(p=>`
  <form class="box" data-id="${p.id}"><div class="line"><h2>${p.titulo}</h2><a target="_blank" rel="noopener" href="/?app=${p.id}">Ver demo ↗</a></div><br>
  <label>Precio en pesos<input type="number" name="precio" value="${p.precio}" min="1" required></label>
- <p>${p.listo?"ZIP y guía disponibles en Netlify Blobs":"Faltan archivos en Blobs. Venta real bloqueada."}</p>
+ <p>${p.listo?"ZIP con guía disponible en Netlify Blobs":"Falta el ZIP en Blobs. Venta real bloqueada."}</p>
  <div class="line"><label><input type="checkbox" name="activo" ${p.activo?"checked":""}>Disponible</label><button>Guardar</button></div></form>`).join("")}</div>`;
  if(tab===4)vista.innerHTML=`<div class="grid" style="align-items:start"><form class="box"><h2>Identidad y soporte</h2><p>Estos datos aparecen en la confirmación de compra.</p>
  <label>Nombre de la marca<input name="marca" value="${esc(marca)}" maxlength="50" required></label>
- <label>Correo de soporte<input type="email" name="soporte" value="${esc(soporte)}" placeholder="Opcional"></label><p>Si lo dejás vacío, se oculta el enlace de ayuda.</p><button>Guardar cambios</button></form>
+ <label>Correo para consultas de compra<input type="email" name="soporte" value="${esc(soporte)}" placeholder="Opcional"></label><p>Si lo dejás vacío, se oculta el enlace para consultas de compra.</p><button>Guardar cambios</button></form>
  <section class="box"><h2>Verificación en dos pasos</h2>
  ${datos.doble?`<p>Activa. Para entrar necesitás tu clave y el código de la app autenticadora.</p><form id="desactivar">${campo}<button class="soft">Desactivar verificación</button></form>`:
  `<p>Pedí un código de Google Authenticator, Microsoft Authenticator u otra app compatible cada vez que ingreses al panel.</p>

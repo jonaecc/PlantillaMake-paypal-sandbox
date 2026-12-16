@@ -8,13 +8,13 @@ Para verificar el proyecto localmente ejecutá `npm ci` y luego `npm test`. Las 
 
 `VENTAS=prueba` usa credenciales de prueba y datos ficticios. `VENTAS=produccion` admite pagos y entregas reales tras completar la configuración indicada abajo. Sin `VENTAS`, la vidriera ignora la configuración de venta. El formulario de prueba no persiste datos personales.
 
-Esta carpeta es la tienda del vendedor. El producto que recibe cada comprador es el ZIP de su rubro y la guía correspondiente. Mantené ambos fuera del sitio público. Los editores HTML antiguos con el botón de descargar contienen el código completo y son para uso privado.
+Esta carpeta es la tienda del vendedor. El producto que recibe cada comprador es un único ZIP con su guía. Mantenelo fuera del sitio público. Los editores HTML antiguos con el botón de descargar contienen el código completo y son para uso privado.
 
 ## 1. Preparar cada entrega
 
-Mantené el repositorio privado. Guardá los archivos por rubro en `entregas/`, por ejemplo `entregas/ordenes/Ordenes.zip` y `entregas/ordenes/Empeza-aca.pdf`. Nunca los copies a `public/`. Para actualizarlos reemplazá ambos y desplegá. Las compras anteriores acceden a la versión vigente.
+Mantené el repositorio privado. Guardá un ZIP por rubro en `entregas/`, por ejemplo `entregas/ordenes/Ordenes.zip`. La guía `Empeza-aca.pdf` va en la raíz del ZIP. Nunca lo copies a `public/`. Para actualizarlo reemplazá el ZIP y desplegá. Las compras anteriores acceden a la versión vigente.
 
-Después de las pruebas, `node preparar.mjs` copia los doce archivos a `.netlify/blobs/deploy/entregas/`. Netlify los sube al almacén privado del despliegue. La tienda usa `getDeployStore()` para leerlos y el almacén persistente `compras` para pedidos, ajustes y registros. Si falta un archivo, el producto queda fuera de venta en producción. Para probar las descargas usá las pruebas automatizadas, Netlify Dev no carga estos archivos automáticamente.
+Después de las pruebas, `node preparar.mjs` copia los seis ZIP a `.netlify/blobs/deploy/entregas/`. Netlify los sube al almacén privado del despliegue. La tienda usa `getDeployStore()` para leerlos y el almacén persistente `compras` para pedidos, ajustes y registros. Si falta un archivo, el producto queda fuera de venta en producción. Para probar las descargas usá las pruebas automatizadas, Netlify Dev no carga estos archivos automáticamente.
 
 ## 2. Verificar la vidriera
 
@@ -62,11 +62,11 @@ Anteponé tu dominio a cada ruta. Volvé a desplegar después de cambiar variabl
 2. Usá Probar compra. La función crea una preferencia de Checkout Pro con un identificador único y registra en Netlify Blobs la plantilla y el precio de ese intento.
 3. Al volver, la web consulta a Mercado Pago. Comprueba referencia, importe, moneda, vendedor, entorno, estado aprobado y que no haya reintegro. El modo prueba muestra el resultado sin entregar archivos. Ensayá también pagos rechazados y pendientes. Si el cliente cierra la ventana, puede consultar la última compra desde el pie de página en ese navegador.
 4. En Entregas, la prueba de Turnos permite verificar el webhook sin retorno y sin entregar archivos.
-5. Verificá los seis pares de archivos en Productos. Con credenciales reales y `VENTAS=produccion`, comprobá el catálogo y el retorno. El servidor vuelve a consultar el pago en cada descarga y solo entrega el rubro de la compra aprobada.
+5. Verificá los seis ZIP en Productos. Con credenciales reales y `VENTAS=produccion`, comprobá el catálogo y el retorno. El servidor vuelve a consultar el pago en cada descarga y solo entrega el rubro de la compra aprobada.
 
 ## 5. Texto para sumar a la guía del comprador
 
-Volvé a la tienda al terminar el pago. Guardá la página de confirmación en favoritos y mantené el enlace privado. Descargá el ZIP y la guía PDF desde esa página. Descomprimí la plantilla y seguí la guía para instalarla en GitHub y Netlify.
+Volvé a la tienda al terminar el pago. Guardá la página de confirmación en favoritos y mantené el enlace privado. Tocá **Descargar guía y plantilla (ZIP)**. Extraé todo y abrí `Empeza-aca.pdf`. La instalación corre por tu cuenta. La plantilla se entrega tal cual, sin soporte técnico oficial ni actualizaciones incluidas.
 
 Abrí el panel y entrá en **Ajustes → Mi marca → Importar mi diseño**. Elegí el archivo mi-marca de la muestra y tocá **Guardar cambios**. También podés personalizarla desde cero. Revisá la web recargándola en otra pestaña. La vista previa al compartir el enlace en redes sigue usando el nombre y la descripción de instalación. Para actualizar esos metadatos, consultá LEEME-PRIMERO.md.
 
@@ -87,9 +87,9 @@ Creá ADMIN_TOKEN en Netlify para Functions con una clave exclusiva de al menos 
 
 El panel muestra los intentos registrados, las aprobaciones históricas y los avisos de pago aprobados recibidos desde la incorporación del panel. Una aprobación por consulta no acredita por sí sola una notificación. Los importes son brutos históricos. No hay conciliación de devoluciones.
 
-Entregas muestra la primera solicitud de cada archivo, sin confirmar que se guardó en el equipo. Para recuperar el acceso, verificá la identidad del comprador y usá Copiar enlace privado en su venta aprobada. Quien tenga la referencia de compra puede descargar mientras el pago siga válido. El correo es solo de contacto.
+Entregas muestra la primera solicitud del ZIP, sin confirmar que se guardó en el equipo. Para recuperar el acceso, verificá la identidad del comprador y usá Copiar enlace privado en su venta aprobada. Quien tenga la referencia de compra puede descargar mientras el pago siga válido. El correo es solo de contacto.
 
-Los ajustes de Productos prevalecen sobre las variables de precios. Pausar una plantilla conserva su demo y las descargas de compras aprobadas. Ajustes permite indicar el nombre y correo de soporte.
+Los ajustes de Productos prevalecen sobre las variables de precios. Pausar una plantilla conserva su demo y las descargas de compras aprobadas. Ajustes permite indicar el nombre y correo para consultas de compra.
 
 ## Verificación opcional en dos pasos
 
