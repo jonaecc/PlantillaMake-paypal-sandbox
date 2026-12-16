@@ -281,3 +281,36 @@ test("Editar solo el precio conserva las preferencias anteriores",async()=>{
  assert.equal((await comprar(45000)).status,200);
  assert.deepEqual(importes,[38000,45000]);
 });
+
+import {runInNewContext} from "node:vm";
+const crearAvisos=runInNewContext((await readFile("public/recordatorios.js","utf8"))+"\nrecordatorios");
+test("Recuperación por navegador solo después de verificar el pago",async()=>{
+  const datos=new Map();
+  const avisos=crearAvisos(()=>({getItem:k=>datos.get(k),setItem:(k,v)=>datos.set(k,v)}));
+  const anterior=randomUUID(), nueva=randomUUID();
+  datos.set("ultima-compra",anterior);
+  assert.ok(avisos.leer().includes(anterior));
+  assert.ok(avisos.recordar(nueva,true));
+  assert.equal(avisos.ultima(),nueva);
+  assert.equal(avisos.recordar("referencia inválida"),false);
+  await assert.rejects(avisos.consultar(nueva,async()=>{throw Error("sin conexión")}));
+  for(const estado of ["pending","rejected","cancelled","sin_validar"]){
+    assert.equal(await avisos.consultar(nueva,async()=>({estado,app:"ropa"})),null);
+  }
+  const aprobado=async()=>({estado:"approved",descarga:"/zip",app:"ropa"});
+  assert.equal(await avisos.consultar(nueva,aprobado),"ropa");
+  assert.equal(await avisos.consultar(nueva,aprobado),"ropa");
+  assert.ok(avisos.quitar(nueva));
+  assert.equal(await avisos.consultar(nueva,aprobado),null);
+  assert.equal(avisos.ultima(),nueva);
+  assert.equal(await avisos.consultar(anterior,aprobado),"ropa");
+  assert.equal(await avisos.consultar(anterior,async()=>({estado:"refunded"})),null);
+  assert.equal(avisos.leer().length,0);
+  for(let i=0;i<8;i++)avisos.recordar(randomUUID(),true);
+  assert.equal(avisos.leer().length,6);
+});
+test("Sin almacenamiento no se interrumpe el pago",()=>{
+  const avisos=crearAvisos(()=>{throw Error("bloqueado")});
+  assert.equal(avisos.recordar(randomUUID(),true),false);
+  assert.equal(avisos.leer().length,0);
+});

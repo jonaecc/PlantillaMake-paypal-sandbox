@@ -94,3 +94,9 @@ Los ajustes de Productos prevalecen sobre las variables de precios. Pausar una p
 ## Verificación opcional en dos pasos
 
 En Ajustes, elegí Activar segundo paso. Escaneá el QR con el autenticador, guardá por separado el código de recuperación y confirmá con los seis dígitos de la app. La configuración vence en diez minutos. Al iniciar sesión, ingresá la clave y luego un código nuevo. Si perdiste el celular, ingresá el código de recuperación en lugar de los seis dígitos. Es de un solo uso, desactiva el segundo paso y permite volver a configurarlo. Para desactivar normalmente usá un código nuevo en Ajustes.
+
+## Recuperar una descarga interrumpida
+
+Antes de ir a Mercado Pago, la tienda intenta guardar en el navegador las últimas seis referencias de producción pendientes de confirmación. Al abrir la portada o una demo, al volver con el botón Atrás o al recuperar la conexión, consulta a Mercado Pago a través de la API de venta. Solo muestra el aviso para pagos aprobados vigentes. Una solicitud del ZIP puede haberse interrumpido. El comprador quita el aviso con **Ya guardé el ZIP** y puede seguir usando su enlace privado.
+
+El aviso depende de los datos de ese navegador. En otro dispositivo, después de borrar los datos o al cerrar una sesión privada, usá el enlace de compra guardado. No se identifica al comprador por IP. En un equipo compartido, otras personas con el mismo perfil del navegador podrían acceder a las compras guardadas.

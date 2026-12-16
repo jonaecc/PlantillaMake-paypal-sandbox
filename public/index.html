@@ -36,7 +36,11 @@ article nav a:focus-visible{outline:3px solid #927840;outline-offset:3px}
 #resumen{font-weight:650;margin-top:14px}#pasos{margin-top:25px;padding:20px;background:#edf2ff;border-radius:14px}#pasos ol{padding-left:20px;margin-bottom:0}#pasos li{margin-top:9px}#compra button{margin-top:8px}
 .firma{display:block;width:min(215px,51vw);height:auto}#volver{font-size:14px;text-align:right}#checkout .firma{width:155px;margin-bottom:20px}
 body{background:#f5f7fc;color:#10234b}button,.accion{background:#244cd7}.suave{background:#e6ecff;color:#173cb7}.intro h1 em,h1 em{color:#244cd7}header{border-color:#d5ddeb}
+#avisosCompra>div{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#eaf0ff;border:1px solid #c7d7ff;border-radius:16px;margin-top:16px;padding:16px 20px}
+#avisosCompra p,#guardarZip p{margin:4px 0;font-size:15px}
+#guardarZip{border-top:1px solid #d5ddeb;padding-top:12px}
 </style><main><header><b><img class="firma" src="/mi-app-facil.svg" alt="Mi App Fácil"></b><a id="volver" href="?">Ver las seis apps</a></header>
+<section id="avisosCompra" aria-label="Compras para descargar" aria-live="polite"></section>
 <div id="inicio"><div class="intro"><h1>Elegí tu app.<br><em>Probala con tu marca.</em></h1><p>Explorá la web como cliente o entrá al panel para administrar un negocio de ejemplo. Cada plantilla incluye una guía para publicarla en tus cuentas de GitHub y Netlify.</p></div><div id="lista"></div></div>
 <div id="detalle" class="detalle" hidden>
 <form id="datos"><h1 id="titulo"></h1><p id="funciones"></p><div id="precio"></div>
@@ -60,7 +64,8 @@ body{background:#f5f7fc;color:#10234b}button,.accion{background:#244cd7}.suave{b
 <div class="pieDemo"><span id="pista"></span><button id="reiniciar">Reiniciar demo</button></div>
 <small>Usá datos ficticios. Los cambios duran hasta que salgas de esta página. No se envían mensajes ni se procesan cobros en la demo.</small>
 <div role="status" id="avisoDemo" hidden></div></div></div>
-<div id="compra" hidden><div id="sello" hidden>✓</div><h2 id="confirmacion">Tu compra</h2><div id="resumen"></div><p id="resultado" role="status"></p><a hidden id="descarga" class="accion" rel="noreferrer">Descargar guía y plantilla (ZIP)</a><button id="guardarDespues" hidden class="suave">Guardar mi diseño</button> <button id="revisar">Volver a comprobar el pago</button>
+<div id="compra" hidden><div id="sello" hidden>✓</div><h2 id="confirmacion">Tu compra</h2><div id="resumen"></div><p id="resultado" role="status"></p><a hidden id="descarga" download class="accion" rel="noreferrer">Descargar guía y plantilla (ZIP)</a><button id="guardarDespues" hidden class="suave">Guardar mi diseño</button> <button id="revisar">Volver a comprobar el pago</button>
+<div hidden id="guardarZip"><p id="avisoZip" role="status"></p><button hidden class="suave" id="confirmarZip">Ya guardé el ZIP</button></div>
 <section hidden id="pasos"><h3>Cómo empezar</h3><ol><li>Descargá el ZIP y extraé todo su contenido.</li><li>Abrí <b>Empeza-aca.pdf</b> dentro de la carpeta y seguí los pasos.</li><li>Importá tu diseño en <b>Ajustes → Mi marca</b>.</li></ol></section><p><a hidden id="ayuda">Consultar por la compra</a></p></div>
 <dialog id="checkout" aria-labelledby="producto">
 <form id="destino">
@@ -73,7 +78,7 @@ body{background:#f5f7fc;color:#10234b}button,.accion{background:#244cd7}.suave{b
 <div class="acciones"><button id="pagar">Probar Mercado Pago</button><button class="suave" type="button" id="cancelar">Cancelar</button></div>
 </form></dialog>
 <footer>La compra incluye los archivos de la plantilla y su guía. La instalación y la configuración del negocio quedan a tu cargo. <a id="recuperar" hidden>Consultar mi última compra</a></footer>
-</main><script>
+</main><script src="recordatorios.js"></script><script>
 // ---------- Colores: del color principal y el secundario salen todos los de la paleta (claro y oscuro) ----------
 function hexToHsl(hex) {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex).trim());
@@ -172,10 +177,48 @@ async function api(accion, extra={},method='GET',cliente){
  if(location.protocol==='file:')throw Error('Vista local. Las compras están desactivadas.');
  const r=await fetch('/api/venta?'+new URLSearchParams({accion,...extra}),{method,cache:'no-store',...(cliente?{headers:{'Content-Type':'application/json'},body:JSON.stringify(cliente)}:{})});
  const datos=await r.json();
- if(!r.ok)throw Error(datos.error||'No pudimos conectar con la tienda.');
+ if(!r.ok)throw Object.assign(Error(datos.error||'No pudimos conectar con la tienda.'),{status:r.status});
  return datos;
 }
-try{const ref=localStorage.getItem('ultima-compra');if(ref){$('recuperar').hidden=false;$('recuperar').href='?compra='+ref}}catch{}
+const avisos=typeof recordatorios==="function"?recordatorios(()=>localStorage):null;
+function enlaceAnterior(){
+ let ref=avisos?.ultima();
+ if(!avisos)try{ref=localStorage.getItem('ultima-compra')}catch{}
+ $('recuperar').hidden=!ref;
+ if(ref)$('recuperar').href='?compra='+ref;
+}
+enlaceAnterior();
+if(!compra && avisos){
+ let revision=0, reintento;
+ async function verificarCompras(repetir=true){
+  const turno=++revision, caja=$('avisosCompra');
+  clearTimeout(reintento);
+  enlaceAnterior();
+  caja.replaceChildren();
+  let fallo=false;
+  await Promise.all(avisos.leer().map(async ref=>{
+   try{
+    const app=await avisos.consultar(ref,async compra=>{
+     const r=await api('estado',{compra});
+     if(r.estado==='pending'||r.estado==='in_process')fallo=true;
+     return r;
+    });
+    if(turno!==revision || !app || !Object.hasOwn(modelos,app))return;
+    const fila=document.createElement('div'),texto=document.createElement('div');
+    const titulo=document.createElement('strong'),detalle=document.createElement('p'),link=document.createElement('a');
+    titulo.textContent='Pago aprobado · '+modelos[app].titulo;
+    detalle.textContent='¿Ya guardaste la guía y la plantilla? Podés volver a descargarlas sin pagar de nuevo.';
+    link.className='accion';link.textContent='Ver mi descarga';link.href='?compra='+ref;
+    texto.append(titulo,detalle);fila.append(texto,link);caja.append(fila);
+   }catch(e){if(e.status!==404)fallo=true}
+  }));
+  if(turno===revision && fallo && repetir)reintento=setTimeout(()=>verificarCompras(false),15000);
+ }
+ verificarCompras();
+ addEventListener('online',()=>verificarCompras());
+ addEventListener('pageshow',e=>{if(e.persisted)verificarCompras()});
+ addEventListener('storage',e=>{if(!e.key||e.key==='compras-por-confirmar')verificarCompras()});
+}
 function guardarPerfil(perfil,k){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(perfil)],{type:'application/json'}));a.download='mi-marca-'+k+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
@@ -211,6 +254,22 @@ if(compra){
     if(r.soporte){$('ayuda').href='mailto:'+r.soporte;$('ayuda').hidden=false}
    }
    if(r.descarga){
+    const pendienteLocal=avisos?.leer().includes(compra);
+    const guardada=pendienteLocal || (!avisos?.ultima() && avisos?.recordar(compra));
+    enlaceAnterior();
+    $('guardarZip').hidden=false;
+    $('confirmarZip').hidden=!guardada;
+    $('avisoZip').textContent=guardada
+     ?'Si se corta la conexión, volvé desde este navegador. Confirmá que guardaste el ZIP para quitar el recordatorio.'
+     :'Si se corta la descarga, volvé a abrir esta página desde tus favoritos.';
+    $('confirmarZip').onclick=()=>{
+     if(!avisos.quitar(compra)){
+      $('avisoZip').textContent='No pudimos quitar el aviso. Revisá los permisos de almacenamiento del navegador.';
+      return;
+     }
+     $('confirmarZip').hidden=true;
+     $('avisoZip').textContent='Listo. Quitamos el recordatorio de este navegador. Podés seguir descargando el ZIP desde esta página.';
+    };
     $('pasos').hidden=false;
     $('descarga').hidden=false;$('descarga').href=r.descarga;revisar.hidden=true;
     resultado.textContent='Pago aprobado. Ya podés descargar '+modelos[r.app].titulo+' y su guía. Guardá esta página para volver a descargar los archivos. El enlace es privado, no lo compartas.';
@@ -225,7 +284,9 @@ if(compra){
   }catch(e){pendiente(e.message)}
   finally{revisar.disabled=false}
  }
- revisar.onclick=()=>{intentos=0;estado()};estado();
+ revisar.onclick=()=>{intentos=0;estado()};
+ addEventListener('online',()=>{if(!revisar.hidden&&!revisar.disabled)revisar.click()});
+ estado();
 }else if(modelo){
  $('inicio').hidden=true;$('detalle').hidden=false;
  $('titulo').textContent=modelo.titulo;$('funciones').textContent=modelo.texto;
@@ -346,7 +407,7 @@ if(compra){
   try{
    const r=await api('comprar',{app:id},'POST',{nombre:$('comprador').value,email:$('correo').value,precio:precioMostrado,modo:modoVenta});
    try{
-    localStorage.setItem('ultima-compra',r.ref);
+    if(modoVenta==='produccion' && !avisos?.recordar(r.ref,true))localStorage.setItem('ultima-compra',r.ref);
     localStorage.setItem('ultimo-diseno',JSON.stringify({ref:r.ref,id,perfil}));
    }catch{ guardarPerfil(perfil,id) }
    location.href=r.link
