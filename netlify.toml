@@ -1,9 +1,13 @@
 [build]
   publish = "public"
-  command = "npm test"
+  command = "npm test && node preparar.mjs"
 [build.environment]
   NODE_VERSION = "22"
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
-  included_files = ["marca-correo.png"]
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Referrer-Policy = "no-referrer"

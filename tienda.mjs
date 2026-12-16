@@ -5,7 +5,6 @@ export async function configurar(store,env){
   for(const [id,p] of Object.entries(ajustes.items||{})){
     const k=id.toUpperCase();
     valores["PRECIO_"+k]=String(p.precio);
-    valores["DRIVE_"+k]=p.link;
     if(typeof p.activo==="boolean")valores["PAUSA_"+k]=p.activo?"no":"si";
   }
   return {get:k=>valores[k]??env.get(k)};
