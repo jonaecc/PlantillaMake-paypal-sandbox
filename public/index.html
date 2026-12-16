@@ -1,4 +1,5 @@
-<!doctype html><html lang="es-AR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Mi App Fácil · Apps para tu negocio</title><link rel="icon" href="/simbolo.svg">
+<!doctype html><html lang="es-AR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Mi App Fácil · Plantillas web para tu negocio</title><link rel="icon" href="/simbolo.svg">
+<meta name="description" content="Probá seis plantillas web para gestionar pedidos, turnos, clases, ropa, alquileres y órdenes. Incluyen código, panel privado y guía de instalación."><link rel="stylesheet" href="/portada.css">
 <style>
 *{box-sizing:border-box}body{margin:0;color:#202d29;background:#f6f5ee;font:16px/1.45 system-ui}main{max-width:1180px;margin:auto;padding:24px 4% 60px}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #d5ddeb;padding-bottom:17px;gap:12px}header b{font-size:20px;letter-spacing:-.05em}a{color:inherit}button,.accion{border:0;background:#244cd7;color:white;cursor:pointer;display:inline-block;font:600 15px system-ui;padding:14px 19px;border-radius:12px;text-decoration:none}button:hover,.accion:hover{filter:brightness(.92)}button:disabled{opacity:.6;cursor:default}.suave{color:#244cd7;background:#e6ecff}.intro{max-width:760px;margin:48px 0 30px}h1,h2,h3,p{margin:0}h1{font-size:clamp(38px,5vw,65px);line-height:1.04;letter-spacing:-.06em;text-wrap:balance}h1 em{font:italic 1.08em Georgia;color:#346753;letter-spacing:-.045em}p{margin:14px 0;color:#45546b}#lista{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}article{background:white;border-radius:22px;overflow:hidden;display:flex;flex-direction:column;border:1px solid #e5e5dd}article img{width:100%;height:auto;display:block;height:145px;object-fit:cover;object-position:top}article>div{padding:20px;display:flex;flex:1;flex-direction:column}article p{margin:6px 0 20px;font-size:15px}article a{margin-top:auto;font-weight:650;color:#244cd7;text-decoration:none}h2{letter-spacing:-.045em;font-size:26px}.detalle{display:grid;grid-template-columns:1fr 1fr;max-width:970px;margin:32px auto;gap:48px}.muestra,form{min-width:0}.muestra{position:sticky;top:12px;align-self:start;text-align:center}.muestra img,iframe{display:block;width:100%;max-width:398px;margin:12px auto 0;box-shadow:0 12px 34px #10231418;border-radius:24px;border:0}iframe{height: min(74vh,820px);background:white}.muestra img{max-height:78vh;width:auto;max-width:100%}.muestra button{font-size:14px;padding:11px 14px}.par{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}input{font:inherit;padding:10px;border-radius:10px;background:white;min-height:44px;width:100%;border:1px solid #c7cdc5;accent-color:#244cd7}input[type=file]{font-size:13px}input[type=color],input[type=range]{padding:3px}input[type=range]{min-height:26px}details{margin:12px 0}summary{cursor:pointer;font-weight:600;padding-block:7px}small{color:#505e73;display:block;margin:10px 0}#compra{max-width:630px;margin:60px auto}#compra a{margin:16px 0}.acciones{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}#error{color:#953d2f}#titulo{font-size:42px}#precio{font-size:21px;font-weight:bold}#detalle p{margin-block:10px}#ocultar{width:18px;min-height:18px;vertical-align:middle}#volver{font-size:14px}footer{margin:42px 0 0;font-size:14px;color:#505e73} [hidden]{display:none!important}
 @media(max-width:850px){#lista{grid-template-columns:repeat(2,minmax(0,1fr))}.detalle{gap:20px}}@media(max-width:650px){#lista,.detalle{grid-template-columns:1fr}.muestra{position:static;grid-row:1}.intro{margin-top:25px}iframe{height:55vh}header b{font-size:17px}#lista{max-width:430px;margin:auto}.detalle{margin-top:14px}}
@@ -39,9 +40,78 @@ body{background:#f5f7fc;color:#10234b}button,.accion{background:#244cd7}.suave{b
 #avisosCompra>div{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#eaf0ff;border:1px solid #c7d7ff;border-radius:16px;margin-top:16px;padding:16px 20px}
 #avisosCompra p,#guardarZip p{margin:4px 0;font-size:15px}
 #guardarZip{border-top:1px solid #d5ddeb;padding-top:12px}
-</style><main><header><b><img class="firma" src="/mi-app-facil.svg" alt="Mi App Fácil"></b><a id="volver" href="?">Ver las seis apps</a></header>
+</style><body><script>
+{
+ const params=new URLSearchParams(location.search);
+ if(!params.get('compra')&&!['ropa','turnos','pedidos','clases','ordenes','alquileres'].includes(params.get('app')))document.body.classList.add('portada');
+}
+</script><main><header><b><img class="firma" src="/mi-app-facil.svg" alt="Mi App Fácil"></b><a id="volver" href="?">Ver las seis apps</a><nav id="navegacion" hidden aria-label="Navegación principal"><a href="#plantillas">Plantillas</a><a href="#guia">Instalación</a><a href="#personalizar">Personalización</a><a href="#preguntas">Preguntas</a><a href="?app=pedidos">Probar una demo</a></nav></header>
 <section id="avisosCompra" aria-label="Compras para descargar" aria-live="polite"></section>
-<div id="inicio"><div class="intro"><h1>Elegí tu app.<br><em>Probala con tu marca.</em></h1><p>Explorá la web como cliente o entrá al panel para administrar un negocio de ejemplo. Cada plantilla incluye una guía para publicarla en tus cuentas de GitHub y Netlify.</p></div><div id="lista"></div></div>
+<div id="inicio">
+ <section class="presentacion">
+  <div class="argumento">
+   <h1>Tu negocio en tu propia app web.</h1>
+   <p>Recibí pedidos, gestioná reservas y organizá tu trabajo desde un panel privado. Elegí una plantilla, poné tu marca y compartí el enlace con tus clientes.</p>
+   <div class="opciones"><a class="accion" href="#plantillas">Ver las 6 plantillas <span aria-hidden="true">↓</span></a>
+    <a class="lectura" href="#guia"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>Ver la guía</a></div>
+   <div id="valor">Pago único por plantilla · Código y guía incluidos</div>
+  </div>
+  <div class="telefonos">
+   <div class="disco"></div>
+   <a class="telefono musa" href="?app=turnos" aria-label="Probar la demo de Turnos para un estudio de uñas"><img src="/muestra/turnos.png" alt="Formulario de reserva de Musa" width="399" height="660"></a>
+   <a class="telefono miga" href="?app=pedidos" aria-label="Probar la demo de Pedidos para una panadería"><img src="/muestra/pedidos.png" alt="Catálogo de Miga con retiro y envío" width="399" height="660"></a>
+   <svg class="trazo" viewBox="0 0 560 510" fill="none" aria-hidden="true">
+    <g stroke="#244cd7" stroke-width="6" stroke-linecap="round"><path d="M63 77 43 51m46 16-2-30M44 101 15 91"/><path d="M508 405q50 55-18 70-39 7-30-18 12-25 31 4 14 39-78 34m14-15-17 15 17 13" stroke-width="4"/></g>
+    <path fill="#fdd552" stroke="#142754" stroke-width="3" d="M493 48q3 42 42 45-39 6-42 46-6-39-42-46 37-3 42-45Z"/>
+   </svg>
+  </div>
+ </section>
+ <section id="plantillas">
+  <div class="catalogoTit"><h2>Elegí tu plantilla</h2><p>Probá la web de tus clientes y tu panel de gestión.</p></div>
+  <div id="lista"></div>
+ </section>
+ <section id="guia" class="doble">
+  <div>
+   <h2>Así se instala tu app</h2>
+   <p>Usá una computadora y seguí las capturas de la guía de tu rubro. Acá podés leer tres páginas reales de la guía de Pedidos.</p>
+   <div class="pasosGuia">
+    <button data-pag="2" aria-pressed="false"><span>1</span><b>Subí los archivos a GitHub</b><small>Extraé el ZIP y arrastrá los archivos a un repositorio privado desde el navegador.</small></button>
+    <button data-pag="6" aria-pressed="false"><span>2</span><b>Publicá la web en Netlify</b><small>Conectá el repositorio, revisá el acceso público y configurá la clave de tu panel.</small></button>
+    <button data-pag="29" aria-pressed="true"><span>3</span><b>Aplicá tu diseño y probá la app</b><small>Importá la marca que guardaste en la demo. Hacé una prueba antes de compartir el enlace.</small></button>
+   </div>
+  </div>
+  <button id="ampliarGuia" aria-haspopup="dialog"><img loading="lazy" width="1191" height="1684" src="/muestra/guia-29.jpg" alt="Aplicá el diseño que elegiste"><span>Ampliar página 29</span></button>
+ </section>
+ <dialog id="paginaGuia" aria-label="Páginas de la guía de Pedidos"><div><button id="anteriorGuia" aria-label="Página anterior">←</button><strong></strong><button id="siguienteGuia" aria-label="Página siguiente">→</button><button id="cerrarGuia" autofocus>Cerrar</button></div><img alt=""></dialog>
+ <section class="doble personal" id="personalizar">
+  <div><h2>Hacela a tu manera</h2>
+   <p>Desde el panel podés cambiar el logo, la portada y los colores. Según tu rubro, también podés ajustar precios, horarios, cupos o zonas de entrega.</p>
+   <p>¿Necesitás una función nueva? Recibís el código fuente y mensajes de ejemplo para trabajar con una IA. Probá el cambio en una copia antes de publicarlo. Algunas funciones pueden requerir ayuda técnica o servicios pagos.</p>
+   <a href="?app=pedidos" class="lectura">Probar mi marca en Pedidos →</a>
+  </div>
+  <div class="ejemplo">
+   <label for="idea">¿Qué te gustaría agregar?</label>
+   <select id="idea"><option>Una opción para regalo</option><option>Una lista de espera</option><option>Un filtro de presupuestos</option><option>Una tabla de talles</option><option>Una lista de asistencia</option><option>Un filtro de alojamientos</option></select>
+   <p id="mensajeIA" aria-live="polite"></p><button id="copiarIdea">Copiar mensaje para la IA</button>
+  </div>
+ </section>
+ <section id="preguntas" class="doble">
+  <div><h2>Antes de comprar</h2>
+   <p>Pagás una sola vez por la plantilla elegida. La recibís tal cual, con el código y su guía en PDF. La instalación y el mantenimiento quedan a tu cargo.</p>
+   <p><strong>La compra no incluye soporte técnico oficial, instalación ni actualizaciones.</strong></p>
+   <a class="accion" href="#plantillas">Elegir mi plantilla</a>
+  </div>
+  <div class="dudas">
+   <details open><summary>¿Qué pasa después de pagar?</summary><p>Cuando Mercado Pago apruebe el pago, volvé a la tienda y tocá «Descargar guía y plantilla». Extraé el ZIP y abrí Empeza-aca.pdf. Guardá el enlace privado de compra para volver a descargarlo.</p></details>
+   <details><summary>¿Mis clientes tienen que instalar algo?</summary><p>Con el navegador del celular o la computadora abren el enlace que les mandás por WhatsApp o publicás en tus redes. Vos ingresás al panel privado con tu clave y podés activar la verificación en dos pasos.</p></details>
+   <details><summary>¿Tengo que saber programar?</summary><p>Para la instalación básica seguís la guía, creás cuentas en GitHub y Netlify y configurás las variables indicadas. Para agregar funciones hay que editar y probar el código. Podés pedir ayuda a una IA sin compartir claves ni datos de clientes.</p></details>
+   <details><summary>¿Hay costos mensuales o límites de uso?</summary><p>Mi App Fácil no cobra abono. El <a href="https://docs.netlify.com/manage/billing/billing-for-credit-based-plans/how-credits-work/" target="_blank" rel="noreferrer">plan Free por créditos de Netlify</a> incluye 300 créditos mensuales por equipo. Cada publicación exitosa en producción consume 15. El tráfico y las funciones también consumen créditos. Si se agotan, se pausan los sitios del equipo hasta el próximo ciclo o hasta ampliar el plan.</p><p>Las plantillas admiten por defecto 10 operaciones diarias por conexión pública. Podés ajustar ese límite en el código. Un dominio propio y otros servicios pueden tener costos adicionales.</p></details>
+   <details><summary>¿Sirve para mi negocio en Argentina?</summary><p>Las plantillas usan pesos argentinos y la hora de Argentina. En cada demo podés recorrer la experiencia de tus clientes y entrar al panel de ejemplo antes de elegir. Si trabajás en otro país, revisá moneda, horarios y medios de pago antes de comprar.</p></details>
+   <details><summary>¿Puedo cobrar con Mercado Pago?</summary><p>Turnos, Pedidos, Ropa, Clases y Alquileres permiten conectar tu cuenta para cobrar según el rubro. La guía explica la configuración. Mercado Pago puede aplicar comisiones. En Órdenes registrás los pagos manualmente.</p></details>
+   <details><summary>¿Y si se corta la descarga?</summary><p>Volvé a la tienda desde el mismo navegador. Si conserva la referencia y el pago sigue aprobado, vas a ver un recordatorio. También podés abrir tu enlace privado desde otro dispositivo. No vuelvas a pagar.</p></details>
+  </div>
+ </section>
+</div>
 <div id="detalle" class="detalle" hidden>
 <form id="datos"><h1 id="titulo"></h1><p id="funciones"></p><div id="precio"></div>
 <label for="nombre">Nombre de tu negocio</label><input id="nombre" maxlength="40" required minlength="2">
@@ -78,7 +148,7 @@ body{background:#f5f7fc;color:#10234b}button,.accion{background:#244cd7}.suave{b
 <div class="acciones"><button id="pagar">Probar Mercado Pago</button><button class="suave" type="button" id="cancelar">Cancelar</button></div>
 </form></dialog>
 <footer>La compra incluye los archivos de la plantilla y su guía. La instalación y la configuración del negocio quedan a tu cargo. <a id="recuperar" hidden>Consultar mi última compra</a></footer>
-</main><script src="recordatorios.js"></script><script>
+</main><script src="/portada.js"></script><script src="recordatorios.js"></script><script>
 // ---------- Colores: del color principal y el secundario salen todos los de la paleta (claro y oscuro) ----------
 function hexToHsl(hex) {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex).trim());
@@ -390,6 +460,11 @@ if(compra){
    $('correo').autocomplete=modoVenta==='produccion'?'email':'off';
    $('pagar').textContent=modoVenta==='produccion'?'Ir a Mercado Pago':'Probar Mercado Pago';
    $('comprar').disabled=false;
+   if(q.get('comprar')==='1' && modoVenta==='produccion'){
+    q.delete('comprar');
+    history.replaceState(null,'','?'+q);
+    $('datos').requestSubmit();
+   }
   }else $('error').textContent='Próximamente en venta.'
  }).catch(()=>$('error').textContent='Vista de muestra. Ventas desactivadas.');
  $('datos').onsubmit=async e=>{
@@ -415,15 +490,20 @@ if(compra){
  };
 }else{
  $('volver').hidden=true;
+ $('navegacion').hidden=false;
  for(const [k,m] of Object.entries(modelos)){
   const art=document.createElement('article');
   const img=new Image();img.src=m.banner;img.alt='';
-  const caja=document.createElement('div'),titulo=document.createElement('h2'),p=document.createElement('p'),a=document.createElement('a');
-  titulo.textContent=m.titulo;p.textContent=m.texto;a.textContent='Probar con mi marca →';a.href='?app='+k;a.setAttribute('aria-label','Probar '+m.titulo+' con mi marca');
+  const caja=document.createElement('div'),titulo=document.createElement('h3'),p=document.createElement('p'),a=document.createElement('a');
+  titulo.textContent=m.titulo;p.textContent=m.texto;a.href='?app='+k;
   const panel=document.createElement('a'),links=document.createElement('nav');
-  a.textContent='Ver como cliente';a.setAttribute('aria-label','Ver '+m.titulo+' como cliente');
-  panel.textContent='Probar panel →';panel.href='?app='+k+'&vista=panel';panel.setAttribute('aria-label','Probar panel de '+m.titulo);
-  links.append(a,panel);caja.append(titulo,p,links);art.append(img,caja);$('lista').append(art)
+  a.textContent='Ver web';a.setAttribute('aria-label','Ver '+m.titulo+' como cliente');
+  panel.textContent='Ver panel';panel.href='?app='+k+'&vista=panel';panel.setAttribute('aria-label','Probar panel de '+m.titulo);
+  const fila=document.createElement('div'),precio=document.createElement('span');
+  fila.className='filaPrecio';precio.id='importe-'+k;fila.append(titulo,precio);
+  const demo=document.createElement('a');demo.href=a.href;demo.setAttribute('aria-label','Probar '+m.titulo);demo.append(img);
+  links.append(a,panel);caja.append(fila,p,links);art.append(demo,caja);$('lista').append(art)
  }
+ if(typeof iniciarPortada==='function')iniciarPortada();
 }
-</script></html>
+</script></body></html>

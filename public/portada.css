@@ -1,0 +1,105 @@
+@font-face{font-family:Bricolage;src:url('/muestra/bricolage.woff2') format('woff2');font-weight:200 800;font-display:swap}
+.portada{background:#fff;color:#112650;--azul:#244cd7;--h:Bricolage,system-ui,sans-serif}
+body:not(.portada) #inicio,.portada #volver{display:none}
+.portada main{max-width:1380px;padding:0 5% 30px}
+.portada header{border:0;padding:23px 0}
+.portada .firma{width:186px}
+#navegacion,.opciones,.lectura,.catalogoTit,.filaPrecio{display:flex;align-items:center}
+#navegacion{gap:clamp(16px,3vw,46px);font-size:15px;font-weight:600}
+#navegacion a,.lectura{text-decoration:none}
+#navegacion a:hover,.lectura:hover{text-decoration:underline;text-underline-offset:5px}
+#navegacion a:last-child{border:1.5px solid var(--azul);border-radius:50px;color:var(--azul);padding:11px 20px}
+.portada :focus-visible{outline:3px solid #a84419;outline-offset:4px}
+.presentacion{background:#eaf0ff;display:grid;grid-template-columns:51% 49%;border-radius:32px;overflow:hidden;align-items:center;position:relative}
+.argumento{padding:10% 0 10% 10%;position:relative;z-index:1}
+.portada h1,.portada h2,.portada h3{font-family:var(--h);font-weight:780;letter-spacing:-.05em}
+.portada h1{font-size:clamp(52px,5.65vw,80px);line-height:1.01;text-wrap:balance}
+.portada h2{font-size:clamp(35px,3.5vw,52px);line-height:1.04}
+.portada p{color:#3d5073;line-height:1.55}
+.argumento p{font-size:clamp(17px,1.4vw,20px);max-width:47ch;margin:22px 0 29px}
+.opciones{gap:26px;flex-wrap:wrap}
+.portada .accion{border-radius:40px;padding:16px 25px;font-size:16px;background:var(--azul)}
+.opciones span{margin-left:6px;font-size:19px;line-height:1}
+.lectura{gap:8px;font-weight:650;color:#1d43c0}
+#valor{margin-top:20px;font-size:14px;color:#354d79;font-weight:550}
+.telefonos{position:relative;width:97%;aspect-ratio:560/510;isolation:isolate}
+.disco{position:absolute;inset:9% 9% 7% 14%;background:#b9caff;border-radius:50%}
+.telefono{position:absolute;width:45%;background:#fff;overflow:hidden;border:clamp(5px,.52vw,8px) solid #10234b;border-radius:14% / 8.5%;box-shadow:0 22px 36px -12px #1b316951,0 3px 0 #566483;transition:transform .24s}
+.telefono img{width:100%;display:block;height:auto}
+.musa{left:9%;top:21%;transform:rotate(-10deg)}
+.miga{left:48%;top:7%;transform:rotate(10deg)}
+.telefono:hover,.telefono:focus-visible{transform:translateY(-9px) rotate(0);z-index:2}
+.trazo{position:absolute;inset:0;pointer-events:none;overflow:visible}
+#plantillas{padding:64px 0 85px}
+.catalogoTit,.filaPrecio{justify-content:space-between;gap:15px}
+.catalogoTit{margin-bottom:26px;align-items:baseline;flex-wrap:wrap}
+.catalogoTit p{margin:0}
+.portada article{border:1px solid #d6dfef;border-radius:19px}
+.portada article img{height:auto;aspect-ratio:2.55;object-position:top}
+.portada article h3{font-size:29px}
+.filaPrecio span{font-weight:700;font-size:14px}
+.portada article nav a{font-size:14px}
+.portada article nav a:last-child{background:none;color:var(--azul);padding:12px 0}
+.portada article nav a.pedir{border-radius:24px;padding:12px 17px;color:white;background:var(--azul)}
+.portada article nav{justify-content:flex-start;gap:16px}
+.portada article nav .pedir{margin-left:auto}
+.portada article>a{margin:0}
+#plantillas,#guia,#preguntas,#personalizar{scroll-margin-top:14px}
+@media(min-width:851px) and (max-width:1100px),(max-width:370px){
+ .portada article nav{gap:10px}
+ .portada article nav a.pedir{padding:11px 12px}
+}
+.doble{display:grid;grid-template-columns:1fr 1fr;gap:8%;align-items:center;padding:80px 5%}
+.doble p{font-size:17px}
+#guia{border-radius:28px;background:#edf2ff;padding-block:55px}
+.pasosGuia button{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;text-align:left;background:transparent;color:inherit;width:100%;padding:17px 15px}
+.pasosGuia button[aria-pressed=true]{background:white;box-shadow:0 4px 20px #17317c0a}
+.pasosGuia span{border-radius:50%;font-size:15px;width:29px;height:29px;display:grid;place-items:center;color:white;background:#244cd7;grid-row:1/3}
+.pasosGuia b{font:700 21px var(--h)}
+.pasosGuia small{font:400 15px/1.45 system-ui;margin:0}
+#ampliarGuia{position:relative;padding:0;background:transparent;width:min(100%,360px);margin:auto;box-shadow:0 18px 40px #18265724;border-radius:0}
+#ampliarGuia img{display:block;width:100%;height:auto}
+#ampliarGuia span{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);background:#112650;white-space:nowrap;padding:13px 20px;border-radius:25px}
+#paginaGuia{padding:0;border:none;width:min(95vw,840px);max-width:95vw;border-radius:14px}
+#paginaGuia::backdrop{background:#091a3acd}
+#paginaGuia>div{position:sticky;top:0;padding:10px;display:flex;align-items:center;gap:8px;color:white;background:#112650}
+#paginaGuia button{padding:10px 14px}
+#cerrarGuia{margin-left:auto}
+#paginaGuia img{display:block;width:100%;min-width:620px}
+.personal .lectura{margin-top:22px}
+.ejemplo{background:#122957;color:white;padding:clamp(23px,3vw,42px);border-radius:22px}
+.ejemplo label{font:700 23px var(--h);margin:0 0 14px}
+.ejemplo select{width:100%;border-radius:10px;padding:12px;color:#112650;font:600 16px system-ui}
+.ejemplo p{color:#f0f4ff;margin:24px 0}
+.ejemplo button{background:#dce7ff;color:#112650}
+#preguntas{border-top:1px solid #dbe2f1;align-items:start;grid-template-columns:4fr 6fr}
+#preguntas .accion{margin-top:15px}
+.dudas details{margin:0;border-bottom:1px solid #cbd5ea}
+.dudas summary{padding:20px 0;font:700 20px var(--h);list-style:none;display:flex;justify-content:space-between;gap:12px}
+.dudas summary::after{content:'+';color:var(--azul)}
+.dudas details[open] summary::after{content:'−'}
+.dudas p{font-size:16px;margin:0 0 18px}
+.portada footer{margin:0;border-top:1px solid #dbe2f1;padding-top:24px}
+.portada #avisosCompra:not(:empty){margin-bottom:18px}
+@media(max-width:1020px){
+body:not(.portada) #inicio,.portada #volver{display:none}
+.portada main{padding-inline:3%}.argumento{padding-left:8%}.opciones{gap:16px}.portada .accion{padding:14px 18px}
+.doble{gap:5%;padding-inline:3%}.portada article nav a{font-size:13px}
+}
+@media(max-width:850px){
+#navegacion a:not(:last-child){display:none}.portada header{padding:18px 1%}.presentacion{grid-template-columns:1fr;text-align:center}
+.argumento{padding:42px 5% 0}.argumento p{margin:16px auto 23px}.opciones{justify-content:center}
+.telefonos{width:min(94%,490px);margin:15px auto 3%}
+.portada h1{max-width:14ch;font-size:clamp(40px,8vw,64px);margin:auto}
+.doble,#preguntas{grid-template-columns:1fr;gap:30px;padding:48px 4%}
+#plantillas{padding:46px 1%}.catalogoTit{gap:8px}
+#paginaGuia>div{left:0;width:min(95vw,840px)}
+}
+@media(max-width:500px){
+.portada .firma{width:145px}#navegacion a:last-child{font-size:14px;padding:9px 14px}
+.presentacion{border-radius:22px}.argumento p{font-size:16px}.opciones{font-size:14px}.opciones .accion{font-size:14px;padding:14px 16px}
+#valor{margin-top:16px;font-size:13px}.telefono{border-width:4px}.portada h1{font-size:clamp(36px,10.8vw,50px)}
+#guia{padding-block:34px}.pasosGuia button{padding:14px 10px}.pasosGuia b{font-size:18px}.portada article nav a{font-size:14px}
+#paginaGuia strong{font-size:13px}#paginaGuia button{padding:10px}
+}
+@media(prefers-reduced-motion:reduce){.telefono{transition:none}}

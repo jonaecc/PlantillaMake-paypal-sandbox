@@ -100,3 +100,7 @@ En Ajustes, elegí Activar segundo paso. Escaneá el QR con el autenticador, gua
 Antes de ir a Mercado Pago, la tienda intenta guardar en el navegador las últimas seis referencias de producción pendientes de confirmación. Al abrir la portada o una demo, al volver con el botón Atrás o al recuperar la conexión, consulta a Mercado Pago a través de la API de venta. Solo muestra el aviso para pagos aprobados vigentes. Una solicitud del ZIP puede haberse interrumpido. El comprador quita el aviso con **Ya guardé el ZIP** y puede seguir usando su enlace privado.
 
 El aviso depende de los datos de ese navegador. En otro dispositivo, después de borrar los datos o al cerrar una sesión privada, usá el enlace de compra guardado. No se identifica al comprador por IP. En un equipo compartido, otras personas con el mismo perfil del navegador podrían acceder a las compras guardadas.
+
+## Portada comercial
+
+La portada de `public/index.html` usa `portada.css` y `portada.js`. Lee los importes del catálogo y abre el formulario de la plantilla elegida solo cuando la venta está activa en producción. Los enlaces de demo siguen disponibles al pausar un producto. Las imágenes en `public/muestra` incluyen las pantallas de ejemplo y las páginas 2, 6 y 29 de Pedidos. Revisá esos extractos cuando cambie la guía. El resto del PDF y los seis ZIP deben permanecer fuera de `public`.
