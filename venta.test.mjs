@@ -314,3 +314,18 @@ test("Sin almacenamiento no se interrumpe el pago",()=>{
   assert.equal(avisos.recordar(randomUUID(),true),false);
   assert.equal(avisos.leer().length,0);
 });
+
+test("salir revoca sólo una sesión y rotar el secreto invalida el resto",async()=>{
+  const store=memoria(),clave=randomUUID(),now=Date.now(),secret=randomUUID();
+  const pedir=(accion,cookie="",key=secret)=>acceso(new Request("https://local/",{headers:{cookie:cookie.split(";")[0]}}),store,clave,{accion,clave},"local",now,key);
+  const a=await pedir("ingresar"),b=await pedir("ingresar");
+  await pedir("salir",a.cookie);
+  assert.equal((await pedir("estado",a.cookie)).status,401);
+  assert.equal((await pedir("estado",b.cookie)).doble,false);
+  assert.equal((await pedir("estado",b.cookie,randomUUID())).status,401);
+});
+
+test("la política de scripts coincide con la portada y las demos",async()=>{
+  const {politica}=await import("./politica.mjs");
+  assert.equal(await politica(),await readFile("netlify.toml","utf8"),"Revisá los scripts y ejecutá node politica.mjs");
+});

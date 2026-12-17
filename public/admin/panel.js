@@ -65,7 +65,7 @@ function filas(lista){
 }
 function pintar(){
  const {marca,modo,items,ventas,soporte}=datos;
- $("firma").hidden=marca!=="Mi App Fácil";$("marca").textContent=$("firma").hidden?marca:"";
+ $("firma").hidden=marca!=="TuAppLista";$("marca").textContent=$("firma").hidden?marca:"";
  $("modo").textContent=modo==="prueba"?"Prueba · Sin cobros reales":modo==="produccion"?"Ventas reales":"Ventas pausadas";
  $("titulo").textContent=tab?secciones[tab]:"Resumen de ventas";
  $("nav").innerHTML=secciones.map((n,i)=>`<button data-tab="${i}" aria-current="${tab===i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${iconos[i]}"/></svg>${n}</button>`).join("");

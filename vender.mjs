@@ -132,7 +132,7 @@ export async function vender(req, store, env, enviar = fetch, notificacion = fal
       if(descarga)return await descargar(archivos(),store,ref,k);
       try { await registrar(store,ref,venta,ok); }
       catch { console.warn("No se pudo registrar la aprobación"); }
-      const resumen={app:k,monto,marca:env.get("MARCA")||"Mi App Fácil",soporte:env.get("SOPORTE")||""};
+      const resumen={app:k,monto,marca:env.get("MARCA")||"TuAppLista",soporte:env.get("SOPORTE")||""};
       if (modo === "prueba") return json({ ...resumen, estado:"prueba" });
       const enlace="/api/venta?accion=descargar&compra="+ref+(/^\d{1,24}$/.test(ok.id)?"&pago="+ok.id:"");
       return json({ ...resumen, estado:"approved", descarga:enlace+"&tipo=zip" });

@@ -15,7 +15,7 @@ export function firmado(req, clave) {
   return timingSafeEqual(firma,Buffer.from(v1,"hex"));
 }
 
-export default async function webhook(req) {
+async function webhook(req) {
   if (req.method!=="POST") return new Response(null,{status:405});
   const env = globalThis.Netlify?.env;
   if (!["prueba","produccion"].includes(env?.get("VENTAS")) || !env.get("MP_WEBHOOK_SECRET")) return new Response(null,{status:503});
@@ -25,3 +25,12 @@ export default async function webhook(req) {
   const store = getStore({name:"compras",consistency:"strong"});
   return vender(req,store,await configurar(store,env),fetch,true);
 }
+
+export default async (req, context) => {
+  const r = await webhook(req, context);
+  r.headers.set("X-Content-Type-Options","nosniff");
+  r.headers.set("X-Frame-Options","DENY");
+  r.headers.set("Strict-Transport-Security","max-age=31536000");
+  r.headers.set("Content-Security-Policy","default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+  return r;
+};

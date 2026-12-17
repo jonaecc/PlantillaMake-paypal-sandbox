@@ -1,4 +1,4 @@
-# PlantillaMake
+# TuAppLista
 
 **Vidriera con modo de prueba y producción.** Importá este repositorio privado en Netlify desde GitHub, rama `main`, directorio base en la raíz. El archivo `netlify.toml` configura Node 22, `npm test`, la carpeta pública `public` y las funciones. Sin `VENTAS` se muestran las seis demos y se bloquean las compras. Probá la portada y `/?app=turnos&vista=panel` después del despliegue.
 
@@ -104,3 +104,9 @@ El aviso depende de los datos de ese navegador. En otro dispositivo, después de
 ## Portada comercial
 
 La portada de `public/index.html` usa `portada.css` y `portada.js`. Lee los importes del catálogo y abre el formulario de la plantilla elegida solo cuando la venta está activa en producción. Los enlaces de demo siguen disponibles al pausar un producto. Las imágenes en `public/muestra` incluyen las pantallas de ejemplo y las páginas 2, 6 y 29 de Pedidos. Revisá esos extractos cuando cambie la guía. El resto del PDF y los seis ZIP deben permanecer fuera de `public`.
+
+## Seguridad del panel y de la portada
+
+El panel genera automáticamente una clave de firma aleatoria en el almacén privado acceso-panel. Si preferís administrarla en Netlify, configurá SESSION_SECRET para Functions con una clave aleatoria independiente de al menos 24 caracteres, distinta de ADMIN_TOKEN. Al cambiar la firma hay que ingresar de nuevo. Salir revoca la sesión actual sin cerrar los demás dispositivos.
+
+La política de seguridad de netlify.toml autoriza los scripts internos de la portada y las seis demostraciones por su hash. Si los editás, revisá el código y ejecutá node politica.mjs para actualizar los hashes antes de npm test. Comprobá la portada y los paneles de muestra en la vista previa.
