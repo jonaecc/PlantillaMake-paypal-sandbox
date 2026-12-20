@@ -3,10 +3,17 @@ import assert from "node:assert/strict";
 import { vender, productos } from "./vender.mjs";
 
 import {readFile,readdir} from "node:fs/promises";
-const claves=(await readdir("entregas",{recursive:true})).map(k=>"entregas/"+k.replaceAll("\\","/"));
+import { archivo } from "./entrega.mjs";
+import { prepararEntregas } from "./aislamiento.mjs";
+globalThis.fetch = () => { throw Error("Red desactivada en pruebas"); };
+const produccion = {deploy:{context:"production",published:true}};
+const reales = prepararEntregas(process.env);
+const claves = reales ? (await readdir("entregas",{recursive:true})).map(k=>"entregas/"+k.replaceAll("\\","/"))
+  : Object.keys(productos).map(k=>archivo(k).key);
+const contenido = key => reales ? readFile(key) : Buffer.from("simulado: "+key+" Empeza-aca.pdf");
 const blobs={
   list:()=>({blobs:claves.map(key=>({key}))}),
-  get:async key=>new Response(await readFile(key)).body
+  get:async key=>new Response(await contenido(key)).body
 };
 for (const app of Object.keys(productos)) test("Compra y entrega de " + app, async () => {
   const variables = { MP_WEBHOOK_SECRET:"simulado", SITE_URL:"https://tienda.example", VENTAS:"produccion", MP_ACCESS_TOKEN:"simulado", ["PRECIO_"+app.toUpperCase()]:"500" };
@@ -53,7 +60,7 @@ for (const app of Object.keys(productos)) test("Compra y entrega de " + app, asy
   assert.match(r.headers.get("cache-control"),/no-store/);
   assert.ok(r.headers.get("content-disposition").includes(nombre));
   const paquete=Buffer.from(await r.arrayBuffer());
-  assert.deepEqual(paquete,await readFile("entregas/"+app+"/"+nombre));
+  assert.deepEqual(paquete,await contenido("entregas/"+app+"/"+nombre));
   assert.ok(paquete.includes("Empeza-aca.pdf"));
   assert.ok(data.get("descarga/"+ref+"/zip").fecha);
   pago={...base,transaction_amount_refunded:1};
@@ -89,14 +96,14 @@ import venta from "./netlify/functions/venta.mjs";
 
 test("La vidriera sin configurar muestra las seis demos y rechaza compras", async () => {
   const base = "https://tienda.example/api/venta?accion=";
-  const res = await venta(new Request(base + "catalogo"));
+  const res = await venta(new Request(base + "catalogo"),produccion);
   assert.equal(res.status, 200);
   const catalogo = await res.json();
   assert.equal(Object.keys(catalogo).length, 7);
   assert.equal(catalogo._modo,"pausa");
   for (const app of Object.keys(productos)) {
     assert.equal(catalogo[app], null);
-    const pago = await venta(new Request(base + "comprar&app=" + app, { method: "POST" }));
+    const pago = await venta(new Request(base + "comprar&app=" + app, { method: "POST" }),produccion);
     assert.equal(pago.status, 503);
   }
 });
@@ -111,8 +118,8 @@ test("Webhook firmado y bloqueo con ventas pausadas",async()=>{
   assert.ok(!firmado(req,"otro"));
   globalThis.Netlify={env:{get:()=>"pausa"}};
   try {
-    assert.equal((await webhook(req)).status,503);
-    assert.equal((await venta(new Request("https://example.org/api/venta?accion=comprar&app=ropa",{method:"POST"}))).status,503);
+    assert.equal((await webhook(req,produccion)).status,503);
+    assert.equal((await venta(new Request("https://example.org/api/venta?accion=comprar&app=ropa",{method:"POST"}),produccion)).status,503);
   } finally { delete globalThis.Netlify; }
 });
 for(const modo of ["prueba","produccion"]) test("Retorno y dos avisos simultáneos en "+modo,async()=>{
@@ -148,9 +155,9 @@ import {configurar} from "./tienda.mjs";
 import panel from "./netlify/functions/panel.mjs";
 test("Panel cerrado por defecto",async()=>{
   const req=new Request("https://tienda.example/api/panel",{method:"POST"});
-  assert.equal((await panel(req)).status,503);
+  assert.equal((await panel(req,produccion)).status,503);
   globalThis.Netlify={env:{get:()=>"clave-simulada-de-prueba"}};
-  try{assert.equal((await panel(req)).status,401)}finally{delete globalThis.Netlify}
+  try{assert.equal((await panel(req,produccion)).status,401)}finally{delete globalThis.Netlify}
 });
 test("Productos, ajustes, historial y aviso independiente de la consulta",async()=>{
  const ref="abc12345-aaaa-bbbb-cccc-123456789012";

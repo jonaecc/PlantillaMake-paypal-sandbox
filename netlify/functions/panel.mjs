@@ -1,3 +1,4 @@
+import { produccion } from "../../aislamiento.mjs";
 import {getStore} from "@netlify/blobs";
 import {acceso} from "../../acceso.mjs";
 import {administrar} from "../../panel.mjs";
@@ -23,6 +24,7 @@ async function panel(req,context){
 }
 
 export default async (req, context) => {
+  if (!produccion(req, context)) return new Response(null, {status:503, headers:{"Cache-Control":"no-store"}});
   const r = await panel(req, context);
   r.headers.set("X-Content-Type-Options","nosniff");
   r.headers.set("X-Frame-Options","DENY");

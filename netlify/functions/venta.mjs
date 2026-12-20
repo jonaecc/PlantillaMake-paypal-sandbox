@@ -1,3 +1,4 @@
+import { produccion } from "../../aislamiento.mjs";
 import { getStore } from "@netlify/blobs";
 import { configurar } from "../../tienda.mjs";
 import { vender } from "../../vender.mjs";
@@ -10,6 +11,7 @@ async function venta(req) {
 }
 
 export default async (req, context) => {
+  if (!produccion(req, context)) return new Response(null, {status:503, headers:{"Cache-Control":"no-store"}});
   const r = await venta(req, context);
   r.headers.set("X-Content-Type-Options","nosniff");
   r.headers.set("X-Frame-Options","DENY");

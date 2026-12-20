@@ -7,6 +7,6 @@
     "qrcode": "^1.5.4"
   },
   "scripts": {
-    "test": "node --test venta.test.mjs"
+    "test": "node --test venta.test.mjs sandbox.test.mjs"
   }
 }
