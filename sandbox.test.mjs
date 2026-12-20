@@ -76,6 +76,27 @@ test("Sandbox aislado, sin configurar, retorno falso, creación y captura simula
   assert.equal((await paypal(req(),preview)).status,404);
   env.PAYPAL_SANDBOX="si";
   const back="&pp=return&token="+order;
+  const form=await paypal(new Request(base),preview);
+  assert.equal(form.status,200);
+  assert.equal(form.headers.get("referrer-policy"),"same-origin");
+  assert.match(await form.text(),/<form method="post">/);
+  const confirm=await paypal(new Request(base+back),preview);
+  assert.equal(confirm.status,200);
+  assert.match(await confirm.text(),/Confirmar prueba/);
+  assert.equal(confirm.headers.get("referrer-policy"),"same-origin");
+  for(const path of [site+"/api/paypal",base+"&pp=cancel"]){
+    const other=await paypal(new Request(path),preview);
+    assert.equal(other.headers.get("referrer-policy"),"no-referrer");
+  }
+  for(const origin of ["null","https://other.example",null]){
+    const invalid=req();
+    if(origin===null)invalid.headers.delete("origin");
+    else invalid.headers.set("origin",origin);
+    const denied=await paypal(invalid,preview);
+    assert.equal(denied.status,404);
+    assert.equal(denied.headers.get("referrer-policy"),"no-referrer");
+    assert.deepEqual(calls,[]);
+  }
   assert.equal((await paypal(req(back),preview)).status,404);
   assert.equal((await paypal(req("","","0.01 USD"),preview)).status,404);
   assert.equal((await paypal(new Request(base.replace(site,"https://other.example")),preview)).status,404);
@@ -101,14 +122,25 @@ test("Sandbox aislado, sin configurar, retorno falso, creación y captura simula
   redirect="www.sandbox.paypal.com";
   const start=await paypal(req(),preview);
   assert.equal(start.status,303);
+  assert.equal(start.headers.get("referrer-policy"),"no-referrer");
   const cookie=start.headers.get("set-cookie").split(";")[0],before=calls.length;
+  for(const origin of ["null","https://other.example",null]){
+    const invalid=req(back,cookie);
+    if(origin===null)invalid.headers.delete("origin");
+    else invalid.headers.set("origin",origin);
+    assert.equal((await paypal(invalid,preview)).status,404);
+  }
   assert.equal((await paypal(req(back+"X",cookie),preview)).status,404);
   assert.equal((await paypal(req(back,cookie+"X"),preview)).status,404);
   assert.equal(calls.length,before);
   assert.equal((await paypal(req(back,cookie),preview)).status,404);
   amount="1.00";
   const ok=await paypal(req(back,cookie),preview);
-  assert.match(await ok.text(),/Prueba confirmada/);
+  assert.equal(ok.headers.get("referrer-policy"),"no-referrer");
+  assert.equal(ok.headers.has("content-disposition"),false);
+  const result=await ok.text();
+  assert.match(result,/Prueba confirmada/);
+  assert.doesNotMatch(result,/<a\b|accion=descargar/);
   assert.match(ok.headers.get("set-cookie"),/Max-Age=0/);
   assert.ok(reads.every(k=>k.startsWith("PAYPAL_SANDBOX")));
   assert.ok(calls.every(u=>new URL(u).origin==="https://api-m.sandbox.paypal.com"));

@@ -49,7 +49,8 @@ async function checkout(req,context) {
     if (step==="cancel") return page("Prueba cancelada.",{"Set-Cookie":setCookie("")});
     if (step && (step!=="return" || !orderID.test(url.searchParams.get("token")))) return off();
     return page('<form method="post"><input type="hidden" name="price" value="'+price+'"><button>'+
-      (step?"Confirmar prueba":"Probar PayPal")+" · "+app+" · "+price+"</button></form>");
+      (step?"Confirmar prueba":"Probar PayPal")+" · "+app+" · "+price+"</button></form>",
+      {"Referrer-Policy":"same-origin"});
   }
   if (req.method!=="POST" || req.headers.get("origin")!==url.origin ||
       req.headers.get("content-type")!=="application/x-www-form-urlencoded" ||
