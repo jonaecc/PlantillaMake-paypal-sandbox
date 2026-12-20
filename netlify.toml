@@ -7,6 +7,9 @@
   directory = "netlify/functions"
   node_bundler = "esbuild"
 
+[functions.paypal]
+  included_files = ["sandbox-files/turnos-prueba.zip"]
+
 [[headers]]
   for = "/*"
   [headers.values]

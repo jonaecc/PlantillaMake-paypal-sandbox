@@ -146,6 +146,89 @@ test("Sandbox aislado, sin configurar, retorno falso, creación y captura simula
   assert.ok(calls.every(u=>new URL(u).origin==="https://api-m.sandbox.paypal.com"));
   assert.deepEqual([io,writes],[[],[]]);
 });
+import { readFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+
+test("Entrega privada de Turnos con captura simulada y permiso temporal",async t=>{
+  reads=[]; calls=[]; io=[]; writes=[];
+  const merchant="TESTSELLER001",base=site+"/api/paypal?app=turnos";
+  env.PAYPAL_SANDBOX_PRECIO_TURNOS="1.00";
+  const get=(path,cookie="",context=preview)=>paypal(new Request(path,{headers:{cookie}}),context);
+  const post=(path,cookie="")=>paypal(new Request(path,{method:"POST",headers:{origin:site,cookie,
+    "content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({price:"1.00 USD"})}),preview);
+  assert.equal((await post(base)).status,404);
+  env.PAYPAL_SANDBOX_MERCHANT_ID=merchant;
+  let order,unit,invalid;
+  respond=(url,opts)=>{
+    if(url.endsWith("/token"))return Response.json({access_token:"mock"});
+    if(url.endsWith("/orders")){
+      order=randomUUID().replaceAll("-","").slice(0,17).toUpperCase();
+      unit=JSON.parse(opts.body).purchase_units[0];
+      return Response.json({id:order,links:[{rel:"payer-action",href:"https://www.sandbox.paypal.com/checkoutnow?token="+order}]});
+    }
+    assert.ok(url.endsWith("/"+order+"/capture"));
+    const cap={id:"TESTCAPTURE",status:"COMPLETED",amount:{...unit.amount}};
+    const data={id:order,status:"COMPLETED",purchase_units:[{reference_id:unit.reference_id,
+      payee:{merchant_id:merchant},payments:{captures:[cap]}}]};
+    invalid?.(data,data.purchase_units[0],cap);
+    return Response.json(data);
+  };
+  const begin=async()=>{
+    const start=await post(base);
+    assert.equal(start.status,303);
+    return {cookie:start.headers.get("set-cookie").split(";")[0],back:base+"&pp=return&token="+order,
+      link:base+"&pp=download&ref="+unit.reference_id};
+  };
+  const canceled=await begin();
+  assert.equal((await get(canceled.link,canceled.cookie)).status,404);
+  assert.match((await get(base+"&pp=cancel",canceled.cookie)).headers.get("set-cookie"),/Max-Age=0/);
+  assert.equal((await get(canceled.link)).status,404);
+  for(const change of [d=>d.status="VOIDED",d=>d.id="OTHERORDER",(d,u)=>u.reference_id="otro",
+    (d,u)=>u.payee.merchant_id="OTHERSELLER01",(d,u)=>delete u.payee,
+    (d,u,c)=>c.status="DECLINED",(d,u,c)=>c.status="PENDING",
+    (d,u,c)=>c.amount.value="2.00",(d,u,c)=>c.amount.currency_code="EUR"]){
+    invalid=change;
+    const {cookie,back,link}=await begin();
+    const denied=await post(back,cookie);
+    assert.equal(denied.status,404);
+    assert.equal(denied.headers.has("set-cookie"),false);
+    assert.equal((await get(link,cookie)).status,404);
+  }
+  invalid=null;
+  const {cookie,back,link}=await begin();
+  assert.equal((await post(back+"X",cookie)).status,404);
+  const result=await post(back,cookie);
+  assert.equal(result.status,200);
+  const href=(await result.text()).match(/href="([^"]+)"/)[1].replaceAll("&amp;","&");
+  assert.equal(new URL(href,base).href,link);
+  const grant=result.headers.get("set-cookie").split(";")[0],before=calls.length;
+  for(const bad of ["",cookie,grant+"X",canceled.cookie])
+    assert.equal((await get(link,bad)).status,404);
+  for(const path of [link.replace("turnos","ropa"),canceled.link,link+"&path=other",link+"&app=ropa",
+    site+"/sandbox-files/turnos-prueba.zip",site+"/turnos-prueba.zip"])
+    assert.equal((await get(path,grant)).status,404);
+  for(const context of [prod,{},ctx("unknown"),ctx("branch-deploy",true)])
+    assert.equal((await get(link,grant,context)).status,404);
+  const zip=await get(link,grant);
+  assert.equal(zip.status,200);
+  assert.equal(zip.headers.get("content-type"),"application/zip");
+  assert.match(zip.headers.get("content-disposition"),/^attachment/);
+  assert.match(zip.headers.get("cache-control"),/no-store/);
+  const file="sandbox-files/turnos-prueba.zip";
+  assert.deepEqual(Buffer.from(await zip.arrayBuffer()),await readFile(file));
+  assert.equal(existsSync("public/"+file)||existsSync("public/turnos-prueba.zip"),false);
+  assert.match(await readFile("netlify.toml","utf8"),/publish = "public"/);
+  const later=Date.now()+301000;
+  t.mock.method(Date,"now",()=>later);
+  assert.equal((await get(link,grant)).status,404);
+  assert.equal(calls.length,before);
+  assert.ok(reads.every(k=>k.startsWith("PAYPAL_SANDBOX")));
+  assert.ok(calls.every(u=>new URL(u).origin==="https://api-m.sandbox.paypal.com"));
+  assert.deepEqual([io,writes],[[],[]]);
+  delete env.PAYPAL_SANDBOX_PRECIO_TURNOS;
+  delete env.PAYPAL_SANDBOX_MERCHANT_ID;
+});
 test("Entrada productiva con preferencia de MP y almacenes simulados",async()=>{
   env.PAYPAL_SANDBOX="no";
   calls=[];
