@@ -76,6 +76,23 @@ test("Sandbox aislado, sin configurar, retorno falso, creación y captura simula
   assert.equal((await paypal(req(),preview)).status,404);
   env.PAYPAL_SANDBOX="si";
   const back="&pp=return&token="+order;
+  const form=await paypal(new Request(base),preview);
+  assert.equal(form.status,200);
+  assert.equal(form.headers.get("referrer-policy"),"same-origin");
+  assert.match(await form.text(),/<form method="post">/);
+  for(const path of [site+"/api/paypal",base+back,base+"&pp=cancel"]){
+    const other=await paypal(new Request(path),preview);
+    assert.equal(other.headers.get("referrer-policy"),"no-referrer");
+  }
+  for(const origin of ["null","https://other.example",null]){
+    const invalid=req();
+    if(origin===null)invalid.headers.delete("origin");
+    else invalid.headers.set("origin",origin);
+    const denied=await paypal(invalid,preview);
+    assert.equal(denied.status,404);
+    assert.equal(denied.headers.get("referrer-policy"),"no-referrer");
+    assert.deepEqual(calls,[]);
+  }
   assert.equal((await paypal(req(back),preview)).status,404);
   assert.equal((await paypal(req("","","0.01 USD"),preview)).status,404);
   assert.equal((await paypal(new Request(base.replace(site,"https://other.example")),preview)).status,404);
@@ -101,6 +118,7 @@ test("Sandbox aislado, sin configurar, retorno falso, creación y captura simula
   redirect="www.sandbox.paypal.com";
   const start=await paypal(req(),preview);
   assert.equal(start.status,303);
+  assert.equal(start.headers.get("referrer-policy"),"no-referrer");
   const cookie=start.headers.get("set-cookie").split(";")[0],before=calls.length;
   assert.equal((await paypal(req(back+"X",cookie),preview)).status,404);
   assert.equal((await paypal(req(back,cookie+"X"),preview)).status,404);
