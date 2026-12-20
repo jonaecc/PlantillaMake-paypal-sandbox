@@ -1,3 +1,4 @@
+import { produccion } from "../../aislamiento.mjs";
 import { configurar } from "../../tienda.mjs";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { getStore } from "@netlify/blobs";
@@ -27,6 +28,7 @@ async function webhook(req) {
 }
 
 export default async (req, context) => {
+  if (!produccion(req, context)) return new Response(null, {status:503, headers:{"Cache-Control":"no-store"}});
   const r = await webhook(req, context);
   r.headers.set("X-Content-Type-Options","nosniff");
   r.headers.set("X-Frame-Options","DENY");

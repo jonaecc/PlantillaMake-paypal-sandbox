@@ -1,0 +1,132 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import { prepararEntregas } from "./aislamiento.mjs";
+
+// Node 22.15+. Ninguna función puede usar el SDK real durante estas pruebas.
+let io=[], reads=[], calls=[], writes=[];
+const records = new Map();
+globalThis.mockStore = name => {
+  io.push(name);
+  return {
+    list:()=>({blobs:[{key:"entregas/ropa/Ropa.zip"}]}),
+    get:key=>records.get(key),
+    setJSON(key,v){writes.push(key);records.set(key,v);return {modified:true}}
+  };
+};
+registerHooks({resolve(specifier,context,next){
+  if(specifier!=="@netlify/blobs") return next(specifier,context);
+  return {shortCircuit:true,url:"data:text/javascript,"+encodeURIComponent(
+    "export const getStore=o=>globalThis.mockStore(o.name),getDeployStore=()=>globalThis.mockStore('deploy')"
+  )};
+}});
+const [venta,webhook,panel,paypal] = await Promise.all(
+  ["venta","webhook","panel","paypal"].map(async name=>(await import("./netlify/functions/"+name+".mjs")).default)
+);
+const site="https://preview.example";
+const env={
+  VENTAS:"produccion", MP_ACCESS_TOKEN:"fake", MP_WEBHOOK_SECRET:"fake", ADMIN_TOKEN:"fake-fake-fake-fake",
+  SITE_URL:"https://shop.example", PRECIO_ROPA:"500",
+  PAYPAL_SANDBOX:"si",PAYPAL_SANDBOX_ORIGIN:site,PAYPAL_SANDBOX_CURRENCY:"USD",
+  PAYPAL_SANDBOX_PRECIO_ROPA:"1.00",PAYPAL_SANDBOX_CLIENT_ID:"fake",PAYPAL_SANDBOX_SECRET:"fake"
+};
+globalThis.Netlify={env:{get(key){reads.push(key);return env[key]}}};
+let respond=()=>{throw Error("Red bloqueada")};
+globalThis.fetch=async(url,opts)=>{calls.push(url);return respond(url,opts)};
+const ctx=(context,published=false)=>({deploy:{context,published}});
+const prod=ctx("production",true), preview=ctx("deploy-preview");
+const routes=[
+  ...["catalogo","comprar","estado","descargar"].map(a=>[venta,"/api/venta?accion="+a+"&app=ropa",a==="comprar"?"POST":"GET"]),
+  [panel,"/api/panel","POST"],[webhook,"/api/mp/webhook?type=payment&data.id=123","POST"]
+];
+test("Rutas reales cerradas antes de credenciales, datos o red",async()=>{
+  for(const [fn,path,method] of routes){
+    for(const c of [undefined,{},ctx("other",true),ctx("production"),preview,ctx("dev"),ctx("branch-deploy"),ctx("prueba",true)]){
+      assert.equal((await fn(new Request(site+path,{method}),c)).status,503);
+    }
+    assert.equal((await fn(new Request(site+path+(path.includes("?")?"&":"?")+"pp=return",{method}),prod)).status,503);
+  }
+  assert.deepEqual(reads,[]);
+  for(const [fn,path,method] of routes){
+    assert.equal((await fn(new Request(site+path,{method}),prod)).status,503);
+    env.VENTAS="prueba";
+    assert.equal((await fn(new Request(site+path,{method}),prod)).status,503);
+    env.VENTAS="produccion";
+  }
+  assert.ok(reads.every(k=>["VENTAS","PAYPAL_SANDBOX"].includes(k)));
+  assert.deepEqual([io,writes,calls],[[],[],[]]);
+});
+test("El build solo prepara paquetes en producción",async()=>{
+  for(const CONTEXT of [undefined,"unknown","deploy-preview","branch-deploy","dev"]){
+    assert.equal(prepararEntregas({CONTEXT,VENTAS:"produccion"}),false);
+  }
+  assert.equal(prepararEntregas({CONTEXT:"production",VENTAS:"produccion"}),true);
+  assert.equal(prepararEntregas({CONTEXT:"production",VENTAS:"prueba"}),false);
+  assert.equal(prepararEntregas({...env,CONTEXT:"production"}),false);
+});
+test("Sandbox aislado, sin configurar, retorno falso, creación y captura simuladas",async()=>{
+  reads=[];
+  const base=site+"/api/paypal?app=ropa", order="TESTORDER12345678";
+  const req=(suffix="",cookie="",price="1.00 USD")=>new Request(base+suffix,{method:"POST",
+    headers:{origin:site,cookie,"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({price})});
+  for(const c of [undefined,{},ctx("production"),prod,ctx("other"),{deploy:{context:"deploy-preview"}},ctx("deploy-preview",true)])
+    assert.equal((await paypal(req(),c)).status,404);
+  assert.deepEqual(reads,[]);
+  env.PAYPAL_SANDBOX="no";
+  assert.equal((await paypal(req(),preview)).status,404);
+  env.PAYPAL_SANDBOX="si";
+  const back="&pp=return&token="+order;
+  assert.equal((await paypal(req(back),preview)).status,404);
+  assert.equal((await paypal(req("","","0.01 USD"),preview)).status,404);
+  assert.equal((await paypal(new Request(base.replace(site,"https://other.example")),preview)).status,404);
+  assert.match(await (await paypal(new Request(site+"/api/paypal"),preview)).text(),/ropa/);
+  assert.deepEqual(calls,[]);
+  let ref, amount="2.00",redirect="www.paypal.com";
+  respond=(url,opts)=>{
+    assert.equal(opts.redirect,"error");
+    if(url.endsWith("/token"))return Response.json({access_token:"fake"});
+    if(url.endsWith("/orders")){
+      const body=JSON.parse(opts.body);
+      ref=body.purchase_units[0].reference_id;
+      assert.deepEqual(body.purchase_units[0].amount,{value:"1.00",currency_code:"USD"});
+      assert.equal(body.payment_source.paypal.experience_context.return_url,base+"&pp=return");
+      return Response.json({id:order,links:[{rel:"payer-action",href:"https://"+redirect+"/checkoutnow?token="+order}]});
+    }
+    assert.ok(url.endsWith("/"+order+"/capture"));
+    assert.equal(opts.headers["PayPal-Request-Id"],"c-"+ref);
+    return Response.json({id:order,status:"COMPLETED",purchase_units:[{reference_id:ref,payments:{
+      captures:[{status:"COMPLETED",amount:{value:amount,currency_code:"USD"}}]}}]});
+  };
+  assert.equal((await paypal(req(),preview)).status,404);
+  redirect="www.sandbox.paypal.com";
+  const start=await paypal(req(),preview);
+  assert.equal(start.status,303);
+  const cookie=start.headers.get("set-cookie").split(";")[0],before=calls.length;
+  assert.equal((await paypal(req(back+"X",cookie),preview)).status,404);
+  assert.equal((await paypal(req(back,cookie+"X"),preview)).status,404);
+  assert.equal(calls.length,before);
+  assert.equal((await paypal(req(back,cookie),preview)).status,404);
+  amount="1.00";
+  const ok=await paypal(req(back,cookie),preview);
+  assert.match(await ok.text(),/Prueba confirmada/);
+  assert.match(ok.headers.get("set-cookie"),/Max-Age=0/);
+  assert.ok(reads.every(k=>k.startsWith("PAYPAL_SANDBOX")));
+  assert.ok(calls.every(u=>new URL(u).origin==="https://api-m.sandbox.paypal.com"));
+  assert.deepEqual([io,writes],[[],[]]);
+});
+test("Entrada productiva con preferencia de MP y almacenes simulados",async()=>{
+  env.PAYPAL_SANDBOX="no";
+  calls=[];
+  respond=(url,opts)=>{
+    if(url.endsWith("/users/me"))return Response.json({id:123,tags:[]});
+    assert.ok(url.endsWith("/checkout/preferences"));
+    assert.equal(JSON.parse(opts.body).items[0].unit_price,500);
+    return Response.json({id:"pref",collector_id:123,init_point:"https://www.mercadopago.com.ar/checkout"});
+  };
+  const r=await venta(new Request(env.SITE_URL+"/api/venta?accion=comprar&app=ropa",{method:"POST",
+    headers:{"Content-Type":"application/json"},body:JSON.stringify({nombre:"Ana",email:"test@example.org",precio:500,modo:"produccion"})}),prod);
+  assert.equal(r.status,200);
+  assert.equal((await r.json()).link,"https://www.mercadopago.com.ar/checkout");
+  assert.equal(calls.length,2);
+  assert.equal(writes.length,1);
+});
